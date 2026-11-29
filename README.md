@@ -1,0 +1,66 @@
+# A/B switcher
+
+Compare up to nine versions of a track in the browser. All tracks play in
+sync, and a keypress switches which one you hear without losing your place.
+A spectrum panel shows how they differ.
+
+It is one HTML file with no build step and no dependencies. Audio is decoded
+in the page and never leaves your computer.
+
+![Two tracks loaded, with the average spectrum of each overlaid](docs/screenshot.png)
+
+## Use it
+
+Open `index.html` and drop in audio files: WAV, FLAC, MP3, M4A, or anything
+else your browser can decode. Tested in Chrome and Brave on macOS.
+
+| Key | Action |
+|-----|--------|
+| `1`–`9` | Switch to that track |
+| `Tab` | Next track |
+| `Space` | Play or pause |
+| `←` `→` | Seek 5 s (`Shift` for 30 s) |
+| `[` `]` | Set loop start and end at the playhead; `\` clears the loop |
+| `S` | Spectrum view: live, average, difference |
+| `M` | Loudness match on or off |
+| `B` / `R` | Blind mode / reveal |
+
+## What it does
+
+- **Sample-locked playback.** Every track starts on the same Web Audio clock.
+  Switching is a 5 ms gain crossfade, so there is no gap and no click.
+- **Loudness match** (off by default). Measures each track's integrated
+  loudness (ITU-R BS.1770, in LUFS) and turns louder tracks down to the
+  quietest. Without it, the louder version tends to win.
+- **Blind mode.** Shuffles which key plays which track and hides the names
+  and the spectrum. `R` shows the mapping.
+- **Spectrum.** *Live* shows every track at the playhead, not only the one
+  you hear. *Average* is the whole-track spectrum. *Difference* is each track
+  minus the first, so a flat line means nothing changed in that range. Hover
+  for values.
+- **One tab at a time.** Starting playback pauses the page in any other tab,
+  so two copies never play over each other.
+
+## Preload tracks
+
+To open the page with tracks already loaded, put each track in a script next
+to the page. Browsers block a local page from reading files beside it, but
+they allow scripts.
+
+```sh
+ffmpeg -i mix.wav -c:a flac mix.flac
+mkdir -p tracks
+{ printf '(window.PRELOAD = window.PRELOAD || []).push({name: "My mix", b64: "'
+  base64 < mix.flac | tr -d '\n'
+  printf '"});\n'; } > tracks/1.js
+```
+
+Then add this line before `<main>` in `index.html`:
+
+```html
+<script>window.PRELOAD_FILES = ["tracks/1.js", "tracks/2.js"];</script>
+```
+
+## Licence
+
+MIT

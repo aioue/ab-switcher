@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B Switcher</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --fg: #1d1d1b; --muted: #6b6a66; --card: #ffffff; --line: #dcdad4; --grid: #ecebe6;
+    --accent: #2f6fdb; --accent-fg: #ffffff; --bar: #e6e4de; --loop: rgba(47,111,219,.18);
+    /* Categorical slots 1-3 validated (validate_palette.js, light on #ffffff); 4-8 are not all-pairs safe. */
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151514; --fg: #ecebe7; --muted: #9a9892; --card: #1f1f1d; --line: #34332f; --grid: #2a2a27;
+      --accent: #6c9cf0; --accent-fg: #0e0e0d; --bar: #2a2a27; --loop: rgba(108,156,240,.22);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151514; --fg: #ecebe7; --muted: #9a9892; --card: #1f1f1d; --line: #34332f; --grid: #2a2a27;
+    --accent: #6c9cf0; --accent-fg: #0e0e0d; --bar: #2a2a27; --loop: rgba(108,156,240,.22);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 18px; }
+  #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center;
+          color: var(--muted); cursor: pointer; background: var(--card); }
+  #drop.over { border-color: var(--accent); color: var(--fg); }
+  #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px; }
+  #tracks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
+               background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+  #tracks li.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .key { flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+         font-weight: 600; background: var(--bar); }
+  li.on .key { background: var(--accent); color: var(--accent-fg); }
+  .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
+  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+  #bar { position: relative; height: 34px; background: var(--bar); border-radius: 8px; cursor: pointer; overflow: hidden; }
+  #loopband { position: absolute; top: 0; bottom: 0; background: var(--loop); display: none; }
+  #fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--accent); opacity: .35; }
+  #time { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums;
+          font-size: 13px; margin: 6px 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--fg); cursor: pointer; }
+  button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  #status { color: var(--muted); margin-left: auto; font-size: 13px; }
+  .panel { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px; }
+  .panel-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+  .panel-head h2 { font-size: 15px; margin: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 13px; }
+  #legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--fg); }
+  #legend span { display: inline-flex; align-items: center; gap: 6px; }
+  #specnote { color: var(--muted); font-size: 12px; margin: 4px 2px 0; }
+  .specwrap { position: relative; }
+  #spec { width: 100%; height: 300px; display: block; cursor: crosshair; }
+  #tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+         border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.5; display: none;
+         box-shadow: 0 2px 10px rgba(0,0,0,.12); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #tip .f { color: var(--muted); }
+  #tip .r { display: flex; align-items: center; gap: 6px; }
+  table { border-collapse: collapse; margin-top: 22px; font-size: 13px; color: var(--muted); }
+  td { padding: 2px 14px 2px 0; } kbd { font: 12px ui-monospace, monospace; padding: 1px 5px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+  <h1>A/B switcher</h1>
+  <p class="sub">Every track plays in sync; a keypress switches which one you hear without losing your place.</p>
+
+  <div id="drop" tabindex="0">Drop audio files here, or click to choose (WAV, M4A, MP3, FLAC)</div>
+  <input id="file" type="file" accept="audio/*,.wav,.m4a,.mp3,.flac,.aif,.aiff" multiple hidden>
+
+  <ul id="tracks"></ul>
+
+  <div id="bar"><div id="loopband"></div><div id="fill"></div></div>
+  <div id="time"><span id="cur">0:00.0</span><span id="dur">0:00.0</span></div>
+
+  <div class="row">
+    <button id="play">Play</button>
+    <button id="match" title="Gain each track to the quietest one's loudness">Loudness match: off</button>
+    <button id="blind" title="Shuffle which key plays which track and hide names">Blind: off</button>
+    <span id="status">No tracks loaded</span>
+  </div>
+
+  <section class="panel" aria-label="Spectrum">
+    <div class="panel-head">
+      <h2>Spectrum</h2>
+      <div class="seg" role="group" aria-label="Spectrum view">
+        <button data-view="live">Live</button><button data-view="avg">Average</button><button data-view="diff">Difference</button>
+      </div>
+      <div id="legend"></div>
+    </div>
+    <div class="specwrap"><canvas id="spec"></canvas><div id="tip"></div></div>
+    <p id="specnote"></p>
+  </section>
+
+  <table>
+    <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>switch to track</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td>next track</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>play / pause</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>seek 5 s (<kbd>Shift</kbd> for 30 s)</td></tr>
+    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead; <kbd>\</kbd> clears the loop</td></tr>
+    <tr><td><kbd>S</kbd></td><td>spectrum view: live / average / difference</td></tr>
+    <tr><td><kbd>M</kbd></td><td>toggle loudness match</td></tr>
+    <tr><td><kbd>B</kbd> / <kbd>R</kbd></td><td>blind shuffle / reveal</td></tr>
+  </table>
+</main>
+
+<script>
+// Every track gets its own source on one AudioContext, all started at the same context time, so
+// they stay sample-locked. Graph per track: source -> match (loudness gain) -> gain (on/off) -> out,
+// and match -> analyser, so every track's live spectrum is visible while only one is audible.
+// latencyHint 'playback': larger output buffers. The default ('interactive') uses ~10 ms buffers that
+// crackle when the page or machine is busy; a switcher gains nothing from low latency.
+const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+// Only one copy of this page may play: two tabs playing the same song a few ms apart comb-filter
+// into a scratchy, flanged sound. Starting playback here pauses every other tab.
+const chan = 'BroadcastChannel' in window ? new BroadcastChannel('ab-switcher') : null;
+const FFT = 16384;          // 2.9 Hz bins at 48 kHz: fine enough to resolve the 20-60 Hz sub region
+const sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);  // keeps analysers pulled
+const tracks = [];          // {name, buffer, lufs, match, gain, an, avg, slot}
+let sources = [], playing = false, startCtxTime = 0, startOffset = 0;
+let active = 0, matchOn = false, blind = false, order = [];   // order[key index] = track index
+let loopA = null, loopB = null, view = 'live';
+const RAMP = 0.005;         // 5 ms crossfade: short enough to feel instant, long enough to avoid clicks
+const $ = id => document.getElementById(id);
+
+// --- Integrated loudness, ITU-R BS.1770: K-weighting, 400 ms blocks with 75% overlap,
+// absolute gate -70 LUFS, relative gate -10 LU. Used so loudness never decides the comparison.
+async function lufs(buf) {
+  const off = new OfflineAudioContext(buf.numberOfChannels, buf.length, buf.sampleRate);
+  const src = off.createBufferSource(); src.buffer = buf;
+  const shelf = off.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1681; shelf.gain.value = 4;
+  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 38;
+  hp.Q.value = -6.02;   // Web Audio lowpass/highpass Q is in dB: BS.1770 Q 0.5 = -6.02 dB
+  src.connect(shelf).connect(hp).connect(off.destination); src.start();
+  const k = await off.startRendering();
+  const sr = k.sampleRate, blk = Math.round(0.4 * sr), hop = Math.round(0.1 * sr);
+  const ch = [...Array(k.numberOfChannels).keys()].map(i => k.getChannelData(i));
+  const powers = [];
+  for (let s = 0; s + blk <= k.length; s += hop) {
+    let p = 0;
+    for (const d of ch) { let a = 0; for (let i = s; i < s + blk; i++) a += d[i] * d[i]; p += a / blk; }
+    powers.push(p);
+  }
+  const L = p => -0.691 + 10 * Math.log10(p);
+  const abs = powers.filter(p => L(p) > -70);
+  if (!abs.length) return -70;
+  const rel = L(abs.reduce((a, b) => a + b, 0) / abs.length) - 10;
+  const gated = abs.filter(p => L(p) > rel);
+  return L(gated.reduce((a, b) => a + b, 0) / gated.length);
+}
+
+// --- Whole-track average spectrum. Same window (Blackman) and 1/N scaling as AnalyserNode, so the
+// Average and Live views share one dB scale. Mono = (L+R)/2, as the analyser downmixes stereo.
+const BLACKMAN = Float64Array.from({ length: FFT }, (_, n) =>
+  0.42 - 0.5 * Math.cos(2 * Math.PI * n / FFT) + 0.08 * Math.cos(4 * Math.PI * n / FFT));
+function fft(re, im) {      // in-place iterative radix-2
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const k = i + j + len / 2, tr = re[k] * cr - im[k] * ci, ti = re[k] * ci + im[k] * cr;
+        re[k] = re[i + j] - tr; im[k] = im[i + j] - ti; re[i + j] += tr; im[i + j] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+async function averageSpectrum(buf) {
+  const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  const acc = new Float64Array(FFT / 2), re = new Float64Array(FFT), im = new Float64Array(FFT);
+  let frames = 0;
+  for (let s = 0; s + FFT <= buf.length; s += FFT) {   // non-overlapping frames: plenty for a 5-minute average
+    for (let n = 0; n < FFT; n++) { re[n] = 0.5 * (L[s + n] + R[s + n]) * BLACKMAN[n]; im[n] = 0; }
+    fft(re, im);
+    for (let k = 0; k < FFT / 2; k++) acc[k] += (re[k] * re[k] + im[k] * im[k]) / (FFT * FFT);
+    if (++frames % 200 === 0) await new Promise(r => setTimeout(r));   // keep the page responsive
+  }
+  return Float32Array.from(acc, p => p / Math.max(frames, 1));        // mean power per bin
+}
+
+const fmt = t => { t = Math.max(0, t); const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`; };
+const duration = () => Math.min(...tracks.map(t => t.buffer.duration));
+const position = () => playing ? startOffset + (ctx.currentTime - startCtxTime) : startOffset;
+const refLufs = () => Math.min(...tracks.map(t => t.lufs));
+// Turn louder tracks down to the quietest; never boost into clipping.
+const matchDb = i => matchOn ? refLufs() - tracks[i].lufs : 0;
+
+function applyGains() {
+  const now = ctx.currentTime;
+  tracks.forEach((t, i) => {
+    t.match.gain.setTargetAtTime(Math.pow(10, matchDb(i) / 20), now, RAMP / 3);
+    t.gain.gain.cancelScheduledValues(now); t.gain.gain.setTargetAtTime(i === active ? 1 : 0, now, RAMP / 3);
+  });
+  render();
+}
+
+function stopSources() { sources.forEach(s => { try { s.stop(); } catch {} }); sources = []; }
+function startAt(offset) {
+  stopSources();
+  const d = duration(); offset = Math.min(Math.max(0, offset), d - 0.01);
+  const when = ctx.currentTime + 0.05;   // shared start time keeps every track aligned
+  tracks.forEach(t => {
+    const s = ctx.createBufferSource(); s.buffer = t.buffer; s.connect(t.match);
+    s.start(when, offset); sources.push(s);
+  });
+  startCtxTime = when; startOffset = offset; playing = true;
+}
+let toggling = false;   // guards re-entry while ctx.resume() is pending, so one keypress toggles once
+async function togglePlay() {
+  if (!tracks.length || toggling) return;
+  toggling = true; try { await ctx.resume(); } finally { toggling = false; }
+  if (playing) { startOffset = position(); stopSources(); playing = false; }
+  else { startAt(startOffset >= duration() - 0.05 ? (loopA ?? 0) : startOffset); chan?.postMessage('playing'); }
+  render();
+}
+if (chan) chan.onmessage = e => {
+  if (e.data === 'playing' && playing) { startOffset = position(); stopSources(); playing = false; render();
+    $('status').textContent = 'Paused: another tab started playing'; }
+};
+function seek(t) {
+  if (!tracks.length) return;
+  if (playing) startAt(t); else startOffset = Math.min(Math.max(0, t), duration());
+  render();
+}
+function selectKey(k) {
+  if (k >= tracks.length) return;
+  active = order[k]; applyGains();
+}
+
+let colors = [], inks = {};
+function readTheme() {
+  const css = getComputedStyle(document.documentElement);
+  colors = tracks.map(t => css.getPropertyValue(`--s${(t.slot % 8) + 1}`).trim());
+  for (const n of ['--grid', '--muted']) inks[n] = css.getPropertyValue(n).trim();
+}
+const color = i => colors[i] || '#888';
+
+function render() {
+  readTheme();
+  const list = $('tracks'); list.innerHTML = '';
+  order.forEach((ti, k) => {
+    const t = tracks[ti], li = document.createElement('li');
+    if (ti === active) li.className = 'on';
+    const g = matchDb(ti);
+    li.innerHTML = `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"></span>`;
+    li.querySelector('.sw').style.background = blind ? 'transparent' : color(ti);
+    li.querySelector('.name').textContent = blind ? `Track ${k + 1}` : t.name;
+    li.querySelector('.meta').textContent = blind ? '' :
+      `${t.lufs.toFixed(1)} LUFS${matchOn && Math.abs(g) > 0.05 ? ` · ${g.toFixed(1)} dB` : ''}`;
+    li.onclick = () => selectKey(k);
+    list.appendChild(li);
+  });
+  $('play').textContent = playing ? 'Pause' : 'Play';
+  $('match').textContent = `Loudness match: ${matchOn ? 'on' : 'off'}`; $('match').classList.toggle('active', matchOn);
+  $('blind').textContent = `Blind: ${blind ? 'on' : 'off'}`; $('blind').classList.toggle('active', blind);
+  const lb = $('loopband'), d = tracks.length ? duration() : 1;
+  if (loopA !== null && loopB !== null) { lb.style.display = 'block'; lb.style.left = `${loopA / d * 100}%`; lb.style.width = `${(loopB - loopA) / d * 100}%`; }
+  else lb.style.display = 'none';
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  // Legend: names stay in text ink; the swatch carries identity (light-mode slots 2-3 are < 3:1).
+  const shown = view === 'diff' ? tracks.map((_, i) => i).slice(1) : tracks.map((_, i) => i);
+  $('legend').innerHTML = '';
+  if (!blind) shown.forEach(i => {
+    const s = document.createElement('span');
+    s.innerHTML = `<i class="sw"></i>`; s.firstChild.style.background = color(i);
+    s.append(view === 'diff' ? `${tracks[i].name} − ${tracks[0].name}` : tracks[i].name);
+    if (view !== 'diff' && i === active) s.append(' (selected)');
+    $('legend').appendChild(s);
+  });
+  $('specnote').textContent = blind ? '' : {
+    live: 'At the playhead, 1/6-octave smoothed. Every track is analysed, not only the one you hear. Freezes when paused.',
+    avg: 'Whole-track average, 1/12-octave smoothed.',
+    diff: tracks.length > 1 ? `Whole-track average of each track minus ${tracks[0].name}, 1/6-octave smoothed. A flat stretch means only the level differs there; with loudness match on, that level includes the match.` : 'Load two or more tracks to compare.',
+  }[view] + (matchOn && tracks.length > 1 && !blind ? ' Levels include the loudness match.' : '');
+  specDirty = true;
+}
+
+// --- Spectrum canvas
+const SPEC = { padL: 44, padR: 12, padT: 10, padB: 24, fMin: 20, fMax: 20000 };
+let specDirty = true, binCache = {}, lastCurves = [], yTop = -30, liveData = [], dbBuf = [], frameNo = 0;
+function binRanges(plotW, binHz, frac) {
+  // For each pixel column: the FFT bins inside a band of `frac` octave centred on that column's frequency.
+  const key = `${plotW}|${binHz}|${frac}`; if (binCache[key]) return binCache[key];
+  const half = Math.pow(2, frac / 2), nb = FFT / 2, r = [];
+  for (let px = 0; px < plotW; px++) {
+    const f = SPEC.fMin * Math.pow(SPEC.fMax / SPEC.fMin, (px + 0.5) / plotW);
+    let lo = Math.max(1, Math.round(f / half / binHz)), hi = Math.min(nb - 1, Math.round(f * half / binHz));
+    if (hi < lo) hi = lo; r.push([lo, hi]);
+  }
+  return (binCache[key] = r);
+}
+function smooth(power, ranges, offDb) {   // power per bin -> dB per pixel column
+  return ranges.map(([lo, hi]) => { let s = 0; for (let k = lo; k <= hi; k++) s += power[k]; return 10 * Math.log10(s / (hi - lo + 1) + 1e-30) + offDb; });
+}
+function drawSpectrum() {
+  const cv = $('spec'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const ink = n => inks[n];
+  const { padL, padR, padT, padB, fMin, fMax } = SPEC, pw = Math.max(10, Math.floor(w - padL - padR)), ph = h - padT - padB;
+  const diff = view === 'diff';
+  const [top, bot] = diff ? [12, -12] : [yTop, yTop - 90];
+  const X = f => padL + Math.log(f / fMin) / Math.log(fMax / fMin) * pw;
+  const Y = db => padT + (top - Math.min(top, Math.max(bot, db))) / (top - bot) * ph;
+  g.font = '11px -apple-system, BlinkMacSystemFont, sans-serif'; g.lineWidth = 1;
+  // Recessive grid: decade-ish frequency lines and dB steps, labelled in muted ink.
+  g.strokeStyle = ink('--grid'); g.fillStyle = ink('--muted'); g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+    const x = Math.round(X(f)) + 0.5; g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke();
+    g.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, Math.min(Math.max(x, padL + 8), padL + pw - 10), padT + ph + 6);
+  }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let db = top; db >= bot; db -= diff ? 3 : 10) {
+    const y = Math.round(Y(db)) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke();
+    g.fillText(`${db > 0 && diff ? '+' : ''}${db}`, padL - 6, y);
+  }
+  g.save(); g.translate(10, padT + ph / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(diff ? 'dB vs first track' : 'dB', 0, 0); g.restore();
+  if (diff) { g.strokeStyle = ink('--muted'); const y = Math.round(Y(0)) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke(); }
+
+  const msg = t => { g.fillStyle = ink('--muted'); g.textAlign = 'center'; g.font = '13px -apple-system, sans-serif'; g.fillText(t, padL + pw / 2, padT + ph / 2); lastCurves = []; };
+  if (blind) return msg('Hidden in blind mode: the curves would give the answer away');
+  if (!tracks.length) return msg('Load tracks to see their spectra');
+  if (diff && tracks.length < 2) return msg('Load two or more tracks to compare');
+
+  const binHz = ctx.sampleRate / FFT;
+  let curves;   // [{i, vals}]
+  if (view === 'live') {
+    const r = binRanges(pw, binHz, 1 / 6);
+    curves = tracks.map((t, i) => ({ i, vals: liveData[i] ? smooth(liveData[i], r, 0) : null })).filter(c => c.vals);
+  } else {
+    const r = binRanges(pw, binHz, diff ? 1 / 6 : 1 / 12);
+    const all = tracks.map((t, i) => smooth(t.avg, r, matchDb(i)));
+    curves = diff ? all.slice(1).map((v, j) => ({ i: j + 1, vals: v.map((d, px) => d - all[0][px]) }))
+                  : all.map((vals, i) => ({ i, vals }));
+  }
+  // Inactive tracks first, the playing one last so it sits on top.
+  curves.sort((a, b) => (a.i === active) - (b.i === active));
+  g.save(); g.beginPath(); g.rect(padL, padT, pw, ph); g.clip();
+  for (const c of curves) {
+    g.strokeStyle = color(c.i); g.lineWidth = 2; g.lineJoin = 'round';
+    g.globalAlpha = view !== 'diff' && c.i !== active && tracks.length > 1 ? 0.55 : 1;
+    g.beginPath(); c.vals.forEach((d, px) => { const x = padL + px + 0.5, y = Y(d); px ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  }
+  g.restore(); g.globalAlpha = 1;
+  lastCurves = curves.sort((a, b) => a.i - b.i);
+  if (hoverPx !== null) drawHover(g, pw, ph);
+}
+let hoverPx = null;
+function drawHover(g, pw, ph) {
+  const { padL, padT, fMin, fMax } = SPEC;
+  const x = padL + hoverPx + 0.5;
+  g.strokeStyle = inks['--muted']; g.lineWidth = 1; g.setLineDash([3, 3]);
+  g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ph); g.stroke(); g.setLineDash([]);
+  const f = fMin * Math.pow(fMax / fMin, (hoverPx + 0.5) / pw);
+  const tip = $('tip'), diff = view === 'diff';
+  tip.innerHTML = `<div class="f">${f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : f.toFixed(0) + ' Hz'}</div>` +
+    lastCurves.map(c => `<div class="r"><i class="sw" style="background:${color(c.i)}"></i>${escapeHtml(diff ? tracks[c.i].name + ' − ' + tracks[0].name : tracks[c.i].name)}: ` +
+      `${diff && c.vals[hoverPx] > 0 ? '+' : ''}${c.vals[hoverPx].toFixed(1)} dB</div>`).join('');
+  tip.style.display = lastCurves.length ? 'block' : 'none';
+  const wrap = $('spec').clientWidth, tw = tip.offsetWidth;
+  tip.style.left = `${x + 12 + tw > wrap ? x - 12 - tw : x + 12}px`; tip.style.top = `${padT + 4}px`;
+}
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('spec').addEventListener('mousemove', e => {
+  const r = e.currentTarget.getBoundingClientRect(), pw = Math.floor(r.width - SPEC.padL - SPEC.padR);
+  const px = Math.floor(e.clientX - r.left - SPEC.padL);
+  hoverPx = px >= 0 && px < pw ? px : null; if (hoverPx === null) $('tip').style.display = 'none'; specDirty = true;
+});
+$('spec').addEventListener('mouseleave', () => { hoverPx = null; $('tip').style.display = 'none'; specDirty = true; });
+window.addEventListener('resize', () => { specDirty = true; });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+
+function tick() {
+  if (tracks.length) {
+    let p = position(); const d = duration();
+    if (playing && loopA !== null && loopB !== null && p >= loopB) { startAt(loopA); p = loopA; }
+    else if (playing && p >= d) { stopSources(); playing = false; startOffset = d; render(); }
+    $('fill').style.width = `${Math.min(p / d, 1) * 100}%`;
+    $('cur').textContent = fmt(Math.min(p, d)); $('dur').textContent = fmt(d);
+    // Live data only while playing (a pause freezes the last frame), and only when the Live view
+    // shows it. ~30 fps is smooth enough for a spectrum and halves the main-thread work.
+    if (playing && view === 'live' && (frameNo++ & 1) === 0) {
+      tracks.forEach((t, i) => {
+        const db = dbBuf[i] || (dbBuf[i] = new Float32Array(t.an.frequencyBinCount));
+        const p2 = liveData[i] || (liveData[i] = new Float32Array(db.length));
+        t.an.getFloatFrequencyData(db);
+        const off = matchDb(i);
+        for (let k = 0; k < db.length; k++) p2[k] = Math.pow(10, (db[k] + off) / 10);
+      });
+      specDirty = true;
+    }
+  }
+  if (specDirty) { specDirty = false; drawSpectrum(); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+async function addFiles(files) {
+  for (const f of files) {
+    if (tracks.length >= 9) break;
+    $('status').textContent = `Decoding ${f.name}…`;
+    try {
+      const buffer = await ctx.decodeAudioData(await f.arrayBuffer());
+      $('status').textContent = `Measuring loudness of ${f.name}…`;
+      const level = await lufs(buffer);
+      $('status').textContent = `Analysing spectrum of ${f.name}…`;
+      const avg = await averageSpectrum(buffer);
+      const match = ctx.createGain(), gain = ctx.createGain(), an = ctx.createAnalyser();
+      gain.gain.value = 0; an.fftSize = FFT;
+      an.smoothingTimeConstant = 0.8;   // ~ the analyser's default: steady enough to read, still follows the beat
+      an.minDecibels = -160; an.maxDecibels = 0;
+      match.connect(gain).connect(ctx.destination); match.connect(an).connect(sink);
+      tracks.push({ name: f.name, buffer, lufs: level, match, gain, an, avg, slot: tracks.length });
+      order.push(tracks.length - 1);
+    } catch (e) { $('status').textContent = `Could not decode ${f.name}: ${e.message}`; return; }
+  }
+  // Fix the dB axis from the loudest average-spectrum peak so it doesn't jump while playing.
+  const peak = Math.max(...tracks.map(t => 10 * Math.log10(Math.max(...t.avg) + 1e-30)));
+  yTop = Math.ceil((peak + 10) / 10) * 10;
+  const lens = new Set(tracks.map(t => t.buffer.duration.toFixed(1)));
+  $('status').textContent = `${tracks.length} track${tracks.length > 1 ? 's' : ''} loaded` +
+    (lens.size > 1 ? ' · lengths differ, so check they line up' : '');
+  if (playing) startAt(position());   // new tracks join at the current position
+  applyGains();
+}
+
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => addFiles([...e.target.files]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+$('play').onclick = togglePlay;
+$('match').onclick = () => { matchOn = !matchOn; applyGains(); };
+$('blind').onclick = () => toggleBlind();
+$('bar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * duration()); };
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+
+function toggleBlind(force) {
+  blind = force ?? !blind;
+  if (blind) { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
+  else order = tracks.map((_, i) => i);
+  render();
+}
+
+// Space on a focused button would also "click" it on keyup and toggle a second time: keep
+// buttons out of focus and swallow Space keyup so shortcuts behave the same wherever focus is.
+document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+document.addEventListener("keyup", e => { if (e.key === " ") e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k >= '1' && k <= '9') { selectKey(+k - 1); }
+  else if (k === ' ') { togglePlay(); }
+  else if (k === 'Tab') { const cur = order.indexOf(active); selectKey((cur + (e.shiftKey ? -1 : 1) + order.length) % order.length); }
+  else if (k === 'ArrowRight') { seek(position() + (e.shiftKey ? 30 : 5)); }
+  else if (k === 'ArrowLeft') { seek(position() - (e.shiftKey ? 30 : 5)); }
+  else if (k === '[') { loopA = position(); if (loopB !== null && loopB <= loopA) loopB = null; render(); }
+  else if (k === ']') { const p = position(); if (loopA === null) loopA = 0; if (p > loopA) loopB = p; render(); }
+  else if (k === '\\') { loopA = loopB = null; render(); }
+  else if (k === 's' || k === 'S') { const v = ['live', 'avg', 'diff']; view = v[(v.indexOf(view) + 1) % 3]; render(); }
+  else if (k === 'm' || k === 'M') { matchOn = !matchOn; applyGains(); }
+  else if (k === 'b' || k === 'B') { toggleBlind(true); }
+  else if (k === 'r' || k === 'R') { if (blind) { const names = order.map((ti, i) => `${i + 1} = ${tracks[ti].name}`).join('\n'); alert(names); } }
+  else return;
+  e.preventDefault();
+});
+render();
+
+// Optional preload: a page can set window.PRELOAD_FILES to scripts that each push one
+// {name, b64 (FLAC)} onto window.PRELOAD. A local page may load scripts beside it but not fetch files.
+if (window.PRELOAD_FILES) (async () => {
+  for (const [i, src] of window.PRELOAD_FILES.entries()) {
+    $('status').textContent = `Loading track ${i + 1} of ${window.PRELOAD_FILES.length}…`;
+    const ok = await new Promise(res => { const s = document.createElement('script'); s.src = src;
+      s.onload = () => res(true); s.onerror = () => res(false); document.body.appendChild(s); });
+    if (!ok) { $('status').textContent = `Could not load ${src}. Open this page in Chrome or Safari with the tracks folder beside it, or drop files in.`; return; }
+  }
+  await addFiles(window.PRELOAD.map(t => ({ name: t.name,
+    arrayBuffer: () => fetch(`data:audio/flac;base64,${t.b64}`).then(r => r.arrayBuffer()) })));
+  window.PRELOAD = null;   // free the base64 copies once decoded
+})();
+</script>
+</body>
+</html>
