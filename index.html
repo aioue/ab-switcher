@@ -5,71 +5,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A/B Switcher</title>
 <style>
+  /* Cyberpunk theme: one dark scheme. UI chrome uses full neon; the data series (--s1..--s3) are
+     the validate_palette.js-passing steps on --card (#12121f): lightness band, CVD and contrast.
+     --s4..--s8 are not all-pairs validated; with more than three tracks, names carry identity. */
   :root {
-    --bg: #f6f5f2; --fg: #1d1d1b; --muted: #6b6a66; --card: #ffffff; --line: #dcdad4; --grid: #ecebe6;
-    --accent: #2f6fdb; --accent-fg: #ffffff; --bar: #e6e4de; --loop: rgba(47,111,219,.18);
-    /* Categorical slots 1-3 validated (validate_palette.js, light on #ffffff); 4-8 are not all-pairs safe. */
-    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #151514; --fg: #ecebe7; --muted: #9a9892; --card: #1f1f1d; --line: #34332f; --grid: #2a2a27;
-      --accent: #6c9cf0; --accent-fg: #0e0e0d; --bar: #2a2a27; --loop: rgba(108,156,240,.22);
-      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #151514; --fg: #ecebe7; --muted: #9a9892; --card: #1f1f1d; --line: #34332f; --grid: #2a2a27;
-    --accent: #6c9cf0; --accent-fg: #0e0e0d; --bar: #2a2a27; --loop: rgba(108,156,240,.22);
-    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    color-scheme: dark;
+    --bg: #07070d; --fg: #e9e6ff; --muted: #8b88b4; --card: #12121f; --line: #2b2946; --grid: #1d1b33;
+    --neon: #00f0ff; --neon2: #ff2bd6; --accent-fg: #050509; --bar: #1a1830; --loop: rgba(255,43,214,.20);
+    --s1: #00aed2; --s2: #c0148f; --s3: #9b5cff; --s4: #c99400; --s5: #ff4f6a; --s6: #00b874; --s7: #ff7a1a; --s8: #5c8cff;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  p.sub { color: var(--muted); margin: 0 0 18px; }
-  #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center;
-          color: var(--muted); cursor: pointer; background: var(--card); }
-  #drop.over { border-color: var(--accent); color: var(--fg); }
+  body { margin: 0; color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background:
+           radial-gradient(1200px 600px at 85% -10%, rgba(255,43,214,.10), transparent 60%),
+           radial-gradient(900px 500px at -10% 110%, rgba(0,240,255,.08), transparent 60%),
+           var(--bg); min-height: 100vh; }
+  /* Faint scanlines over the page; pointer-events none so it never blocks input. */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none;
+                background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; position: relative; }
+  h1 { display: inline-block; font: 700 22px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px;
+       background: linear-gradient(90deg, var(--neon), var(--neon2)); -webkit-background-clip: text; background-clip: text;
+       color: transparent; filter: drop-shadow(0 0 10px rgba(0,240,255,.35)); }
+  p.sub { color: var(--muted); margin: 0 0 18px; font-family: var(--mono); font-size: 13px; }
+  #drop { border: 1px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; font-family: var(--mono);
+          font-size: 13px; color: var(--muted); cursor: pointer; background: rgba(18,18,31,.7); transition: border-color .15s, box-shadow .15s; }
+  #drop:hover, #drop.over { border-color: var(--neon); color: var(--fg); box-shadow: 0 0 0 1px var(--neon), 0 0 18px rgba(0,240,255,.25); }
   #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px; }
   #tracks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
-               background: var(--card); border: 1px solid var(--line); cursor: pointer; }
-  #tracks li.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
-  .key { flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
-         font-weight: 600; background: var(--bar); }
-  li.on .key { background: var(--accent); color: var(--accent-fg); }
+               background: rgba(18,18,31,.85); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+  #tracks li:hover { border-color: #3d3a66; }
+  #tracks li.on { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon) inset, 0 0 16px rgba(0,240,255,.28); }
+  .key { flex: none; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center;
+         font: 700 14px var(--mono); background: var(--bar); color: var(--muted); }
+  li.on .key { background: var(--neon); color: var(--accent-fg); box-shadow: 0 0 12px rgba(0,240,255,.6); }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
-  #bar { position: relative; height: 34px; background: var(--bar); border-radius: 8px; cursor: pointer; overflow: hidden; }
-  #loopband { position: absolute; top: 0; bottom: 0; background: var(--loop); display: none; }
-  #fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--accent); opacity: .35; }
-  #time { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums;
-          font-size: 13px; margin: 6px 0 14px; }
+  .meta { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+  #bar { position: relative; height: 34px; background: var(--bar); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow: hidden; }
+  #loopband { position: absolute; top: 0; bottom: 0; background: var(--loop); box-shadow: inset 0 0 0 1px rgba(255,43,214,.6); display: none; }
+  #fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0;
+          background: linear-gradient(90deg, rgba(0,240,255,.15), rgba(0,240,255,.45)); box-shadow: 2px 0 10px rgba(0,240,255,.7); }
+  #time { display: flex; justify-content: space-between; color: var(--muted); font: 12px var(--mono); margin: 6px 0 14px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
-           background: var(--card); color: var(--fg); cursor: pointer; }
-  button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-  #status { color: var(--muted); margin-left: auto; font-size: 13px; }
-  .panel { margin-top: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px; }
+  button { font: 13px var(--mono); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--fg); cursor: pointer; transition: border-color .12s, box-shadow .12s, color .12s; }
+  button:hover { border-color: var(--neon2); color: #fff; box-shadow: 0 0 12px rgba(255,43,214,.3); }
+  button.active { background: transparent; color: var(--neon); border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon) inset, 0 0 14px rgba(0,240,255,.35); }
+  #status { color: var(--muted); margin-left: auto; font: 12px var(--mono); }
+  .panel { margin-top: 18px; background: rgba(18,18,31,.9); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px;
+           box-shadow: 0 0 0 1px rgba(255,43,214,.06), 0 10px 40px rgba(0,0,0,.45); }
   .panel-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
-  .panel-head h2 { font-size: 15px; margin: 0; }
+  .panel-head h2 { font: 700 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; margin: 0; color: var(--neon2);
+                   text-shadow: 0 0 8px rgba(255,43,214,.5); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 13px; }
+  .seg button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 12px; }
+  .seg button.active { box-shadow: inset 0 -2px 0 var(--neon), 0 0 12px rgba(0,240,255,.25); }
   #legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--fg); }
   #legend span { display: inline-flex; align-items: center; gap: 6px; }
-  #specnote { color: var(--muted); font-size: 12px; margin: 4px 2px 0; }
+  #specnote { color: var(--muted); font: 11px var(--mono); margin: 4px 2px 0; }
   .specwrap { position: relative; }
   #spec { width: 100%; height: 300px; display: block; cursor: crosshair; }
-  #tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--line);
-         border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.5; display: none;
-         box-shadow: 0 2px 10px rgba(0,0,0,.12); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  #tip .f { color: var(--muted); }
+  #tip { position: absolute; pointer-events: none; background: rgba(7,7,13,.95); border: 1px solid var(--neon);
+         border-radius: 8px; padding: 6px 9px; font: 12px/1.5 var(--mono); display: none;
+         box-shadow: 0 0 16px rgba(0,240,255,.3); white-space: nowrap; }
+  #tip .f { color: var(--neon); }
   #tip .r { display: flex; align-items: center; gap: 6px; }
   table { border-collapse: collapse; margin-top: 22px; font-size: 13px; color: var(--muted); }
-  td { padding: 2px 14px 2px 0; } kbd { font: 12px ui-monospace, monospace; padding: 1px 5px;
-  border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--fg); }
+  td { padding: 3px 14px 3px 0; } kbd { font: 12px var(--mono); padding: 1px 6px;
+  border: 1px solid #3d3a66; border-bottom-color: var(--neon2); border-radius: 4px; background: var(--card); color: var(--fg); }
 </style>
 </head>
 <body>
@@ -249,7 +254,7 @@ let colors = [], inks = {};
 function readTheme() {
   const css = getComputedStyle(document.documentElement);
   colors = tracks.map(t => css.getPropertyValue(`--s${(t.slot % 8) + 1}`).trim());
-  for (const n of ['--grid', '--muted']) inks[n] = css.getPropertyValue(n).trim();
+  for (const n of ['--grid', '--muted', '--neon2']) inks[n] = css.getPropertyValue(n).trim();
 }
 const color = i => colors[i] || '#888';
 
@@ -333,7 +338,7 @@ function drawSpectrum() {
     g.fillText(`${db > 0 && diff ? '+' : ''}${db}`, padL - 6, y);
   }
   g.save(); g.translate(10, padT + ph / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(diff ? 'dB vs first track' : 'dB', 0, 0); g.restore();
-  if (diff) { g.strokeStyle = ink('--muted'); const y = Math.round(Y(0)) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke(); }
+  if (diff) { g.strokeStyle = ink('--neon2'); const y = Math.round(Y(0)) + 0.5; g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + pw, y); g.stroke(); }
 
   const msg = t => { g.fillStyle = ink('--muted'); g.textAlign = 'center'; g.font = '13px -apple-system, sans-serif'; g.fillText(t, padL + pw / 2, padT + ph / 2); lastCurves = []; };
   if (blind) return msg('Hidden in blind mode: the curves would give the answer away');
@@ -356,10 +361,11 @@ function drawSpectrum() {
   g.save(); g.beginPath(); g.rect(padL, padT, pw, ph); g.clip();
   for (const c of curves) {
     g.strokeStyle = color(c.i); g.lineWidth = 2; g.lineJoin = 'round';
+    g.shadowColor = color(c.i); g.shadowBlur = c.i === active || view === 'diff' ? 10 : 4;   // glow only; the stroke keeps the validated colour
     g.globalAlpha = view !== 'diff' && c.i !== active && tracks.length > 1 ? 0.55 : 1;
     g.beginPath(); c.vals.forEach((d, px) => { const x = padL + px + 0.5, y = Y(d); px ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
   }
-  g.restore(); g.globalAlpha = 1;
+  g.restore(); g.globalAlpha = 1; g.shadowBlur = 0;
   lastCurves = curves.sort((a, b) => a.i - b.i);
   if (hoverPx !== null) drawHover(g, pw, ph);
 }
