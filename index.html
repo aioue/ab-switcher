@@ -244,7 +244,7 @@
     <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead and turn looping on</td></tr>
     <tr><td><kbd>\</kbd></td><td>clear the loop markers</td></tr>
     <tr><td><kbd>S</kbd></td><td>spectrum view: live / average / difference</td></tr>
-    <tr><td><kbd>B</kbd> / <kbd>R</kbd></td><td>blind shuffle / reveal</td></tr>
+    <tr><td><kbd>B</kbd></td><td>blind on / off; <kbd>R</kbd> reveals</td></tr>
   </table>
   </div>
 
@@ -980,7 +980,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'l' || k === 'L') { editLoop(() => { loopOn = !loopOn; }); }
   else if (k === 's' || k === 'S') { const v = ['live', 'avg', 'diff']; view = v[(v.indexOf(view) + 1) % 3]; render(); }
   else if (k === 'm' || k === 'M') { matchOn = !matchOn; applyGains(); }
-  else if (k === 'b' || k === 'B') { toggleBlind(true); }
+  else if (k === 'b' || k === 'B') { toggleBlind(); }
   else if (k === 'r' || k === 'R') { if (blind) { revealOn = !revealOn; render(); } }
   else if (k === 'Escape' && revealOn) { revealOn = false; render(); }
   else return;

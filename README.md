@@ -36,7 +36,8 @@ unaffected.
 | `[` `]` | Set loop start and end at the playhead and turn looping on; `\` clears the markers |
 | `S` | Spectrum view: live, average, difference |
 | `M` | Loudness match on or off |
-| `B` / `R` | Blind mode / reveal (`R` again or `Esc` closes it) |
+| `B` | Blind mode on or off. Off restores the order and names |
+| `R` | Reveal which key plays which track (`R` again or `Esc` closes it) |
 
 Holding `,` or `.` while playing moves a preview and seeks once when you let go,
 so the sound doesn't stutter on every repeat.
