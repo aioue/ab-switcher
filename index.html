@@ -28,7 +28,14 @@
   h1 { display: inline-block; font: 700 22px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px;
        background: linear-gradient(90deg, var(--neon), var(--neon2)); -webkit-background-clip: text; background-clip: text;
        color: transparent; filter: drop-shadow(0 0 10px rgba(0,240,255,.35)); }
-  p.sub { color: var(--muted); margin: 0 0 18px; font-family: var(--mono); font-size: 13px; }
+  .top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
+  p.sub { color: var(--muted); margin: 0 0 8px; font-family: var(--mono); font-size: 13px; }
+  p.sub:last-of-type { margin-bottom: 18px; }
+  /* The one filled button on the page: the first thing a visitor without audio files should press. */
+  button.cta { background: linear-gradient(90deg, var(--neon), var(--neon2)); color: var(--accent-fg); border-color: transparent;
+               font-weight: 700; letter-spacing: .08em; box-shadow: 0 0 16px rgba(0,240,255,.35); }
+  button.cta:hover { color: var(--accent-fg); border-color: transparent; box-shadow: 0 0 22px rgba(255,43,214,.55); }
+  button.cta:disabled { opacity: .5; cursor: progress; }
   #drop { border: 1px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; font-family: var(--mono);
           font-size: 13px; color: var(--muted); cursor: pointer; background: rgba(18,18,31,.7); transition: border-color .15s, box-shadow .15s; }
   #drop:hover, #drop.over { border-color: var(--neon); color: var(--fg); box-shadow: 0 0 0 1px var(--neon), 0 0 18px rgba(0,240,255,.25); }
@@ -39,7 +46,13 @@
   #tracks li.on { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon) inset, 0 0 16px rgba(0,240,255,.28); }
   .key { flex: none; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center;
          font: 700 14px var(--mono); background: var(--bar); color: var(--muted); }
-  li.on .key { background: var(--neon); color: var(--accent-fg); box-shadow: 0 0 12px rgba(0,240,255,.6); }
+  li.on .key:not(.del) { background: var(--neon); color: var(--accent-fg); box-shadow: 0 0 12px rgba(0,240,255,.6); }
+  /* Remove buttons share the key-number tile; the selected row lights only its number, not its trash. */
+  button.key { padding: 0; border: 0; }
+  button.key:hover { color: var(--neon2); box-shadow: 0 0 12px rgba(255,43,214,.45); }
+  .key svg { width: 15px; height: 15px; }
+  #clearrow { display: flex; justify-content: flex-end; margin: -8px 15px 18px; }
+  #clear { width: auto; gap: 6px; display: flex; padding: 0 9px; font-size: 12px; letter-spacing: .06em; }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
@@ -75,17 +88,24 @@
   table { border-collapse: collapse; margin-top: 22px; font-size: 13px; color: var(--muted); }
   td { padding: 3px 14px 3px 0; } kbd { font: 12px var(--mono); padding: 1px 6px;
   border: 1px solid #3d3a66; border-bottom-color: var(--neon2); border-radius: 4px; background: var(--card); color: var(--fg); }
+  footer { margin-top: 28px; text-align: right; font: 11px/1.6 var(--mono); color: var(--muted); opacity: .6; }
+  footer a { color: inherit; } footer a:hover { color: var(--neon); }
 </style>
 </head>
 <body>
 <main>
-  <h1>A/B switcher</h1>
-  <p class="sub">Every track plays in sync; a keypress switches which one you hear without losing your place.</p>
+  <div class="top">
+    <h1>A/B switcher</h1>
+    <button id="example" class="cta" title="Load two 10 s versions of one track">LOAD EXAMPLE</button>
+  </div>
+  <p class="sub">Compare versions of a track in the browser (e.g. compare track EQ, noise cancellation algorithms, microphones, etc.).</p>
+  <p class="sub">All tracks play in sync, and a keypress switches which one you hear without losing your place. A spectrum panel shows how they differ.</p>
 
   <div id="drop" tabindex="0">Drop audio files here, or click to choose (WAV, M4A, MP3, FLAC)</div>
   <input id="file" type="file" accept="audio/*,.wav,.m4a,.mp3,.flac,.aif,.aiff" multiple hidden>
 
   <ul id="tracks"></ul>
+  <div id="clearrow" hidden><button id="clear" class="key" title="Remove every track"></button></div>
 
   <div id="bar"><div id="loopband"></div><div id="fill"></div></div>
   <div id="time"><span id="cur">0:00.0</span><span id="dur">0:00.0</span></div>
@@ -94,6 +114,7 @@
     <button id="play">Play</button>
     <button id="match" title="Gain each track to the quietest one's loudness">Loudness match: off</button>
     <button id="blind" title="Shuffle which key plays which track and hide names">Blind: off</button>
+    <button id="loop" title="Loop between the [ ] markers, or the whole track without them">Loop: off</button>
     <span id="status">No tracks loaded</span>
   </div>
 
@@ -114,11 +135,18 @@
     <tr><td><kbd>Tab</kbd></td><td>next track</td></tr>
     <tr><td><kbd>Space</kbd></td><td>play / pause</td></tr>
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>seek 5 s (<kbd>Shift</kbd> for 30 s)</td></tr>
-    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead; <kbd>\</kbd> clears the loop</td></tr>
+    <tr><td><kbd>L</kbd></td><td>loop on / off (the whole track when no markers are set)</td></tr>
+    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead and turn looping on; <kbd>\</kbd> clears the markers</td></tr>
     <tr><td><kbd>S</kbd></td><td>spectrum view: live / average / difference</td></tr>
     <tr><td><kbd>M</kbd></td><td>toggle loudness match</td></tr>
     <tr><td><kbd>B</kbd> / <kbd>R</kbd></td><td>blind shuffle / reveal</td></tr>
   </table>
+
+  <footer>
+    Example: <a href="https://www.youtube.com/watch?v=C3fxudvU-UU">ESCAPE VELOCITY</a> by <a href="https://claudia.gallery">anabology</a>
+    · <a href="https://www.youtube.com/watch?v=KVgJdvNl1s0">fat bass edit</a> by <a href="https://aioue.net">aioue</a><br>
+    A/B switcher by <a href="https://aioue.net">aioue.net</a> · <a href="https://github.com/aioue/ab-switcher">source</a> (MIT)
+  </footer>
 </main>
 
 <script>
@@ -136,7 +164,12 @@ const sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination
 const tracks = [];          // {name, buffer, lufs, match, gain, an, avg, slot}
 let sources = [], playing = false, startCtxTime = 0, startOffset = 0;
 let active = 0, matchOn = false, blind = false, order = [];   // order[key index] = track index
-let loopA = null, loopB = null, view = 'live';
+// loopOn decides whether playback loops; the markers only set where. A missing marker means the
+// track's start (loopA) or end (loopB), so looping with no markers repeats the whole track.
+let loopA = null, loopB = null, loopOn = false, view = 'live';
+const loopRange = () => [loopA ?? 0, loopB ?? duration()];
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 const RAMP = 0.005;         // 5 ms crossfade: short enough to feel instant, long enough to avoid clicks
 const $ = id => document.getElementById(id);
 
@@ -233,7 +266,7 @@ async function togglePlay() {
   if (!tracks.length || toggling) return;
   toggling = true; try { await ctx.resume(); } finally { toggling = false; }
   if (playing) { startOffset = position(); stopSources(); playing = false; }
-  else { startAt(startOffset >= duration() - 0.05 ? (loopA ?? 0) : startOffset); chan?.postMessage('playing'); }
+  else { startAt(startOffset >= duration() - 0.05 ? loopRange()[0] : startOffset); chan?.postMessage('playing'); }
   render();
 }
 if (chan) chan.onmessage = e => {
@@ -248,6 +281,44 @@ function seek(t) {
 function selectKey(k) {
   if (k >= tracks.length) return;
   active = order[k]; applyGains();
+}
+
+function dropNodes(t) { t.match.disconnect(); t.gain.disconnect(); t.an.disconnect(); }
+// Remove one track. Its own source stops; the others keep playing untouched, so removing a
+// track never interrupts what you hear (unless it was the one you heard: the next key takes over).
+function removeTrack(ti) {
+  if (tracks.length === 1) return clearTracks();
+  const k = order.indexOf(ti);
+  if (sources[ti]) { try { sources[ti].stop(); } catch {} sources.splice(ti, 1); }
+  dropNodes(tracks[ti]);
+  tracks.splice(ti, 1); liveData.splice(ti, 1); dbBuf.splice(ti, 1);
+  order = order.filter(i => i !== ti).map(i => i > ti ? i - 1 : i);
+  if (active === ti) active = order[Math.min(k, order.length - 1)];
+  else if (active > ti) active--;
+  // The shortest track sets the duration, so it can grow or shrink: keep the markers inside it.
+  const d = duration();
+  if (loopB !== null && loopB > d) loopB = null;
+  if (loopA !== null && loopA >= d) loopA = null;
+  if (!playing) startOffset = Math.min(startOffset, d);
+  fitAxis(); loadedStatus(); applyGains();
+}
+function clearTracks() {
+  stopSources(); tracks.forEach(dropNodes);
+  tracks.length = 0; order = []; liveData = []; dbBuf = [];
+  active = 0; playing = false; startOffset = 0; loopA = loopB = null;
+  $('fill').style.width = '0'; $('cur').textContent = $('dur').textContent = fmt(0);
+  $('status').textContent = 'No tracks loaded';
+  render();
+}
+function loadedStatus() {
+  const lens = new Set(tracks.map(t => t.buffer.duration.toFixed(1)));
+  $('status').textContent = `${tracks.length} track${tracks.length > 1 ? 's' : ''} loaded` +
+    (lens.size > 1 ? ' · lengths differ, so check they line up' : '');
+}
+// Fix the dB axis from the loudest average-spectrum peak so it doesn't jump while playing.
+function fitAxis() {
+  const peak = Math.max(...tracks.map(t => 10 * Math.log10(Math.max(...t.avg) + 1e-30)));
+  yTop = Math.ceil((peak + 10) / 10) * 10;
 }
 
 let colors = [], inks = {};
@@ -265,20 +336,29 @@ function render() {
     const t = tracks[ti], li = document.createElement('li');
     if (ti === active) li.className = 'on';
     const g = matchDb(ti);
-    li.innerHTML = `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"></span>`;
+    li.innerHTML = `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"></span>` +
+      `<button class="key del">${TRASH}</button>`;
     li.querySelector('.sw').style.background = blind ? 'transparent' : color(ti);
     li.querySelector('.name').textContent = blind ? `Track ${k + 1}` : t.name;
     li.querySelector('.meta').textContent = blind ? '' :
       `${t.lufs.toFixed(1)} LUFS${matchOn && Math.abs(g) > 0.05 ? ` · ${g.toFixed(1)} dB` : ''}`;
+    const del = li.querySelector('.del');
+    del.title = `Remove ${blind ? `track ${k + 1}` : t.name}`; del.setAttribute("aria-label", del.title);
+    del.onclick = e => { e.stopPropagation(); removeTrack(ti); };   // don't also select the row
     li.onclick = () => selectKey(k);
     list.appendChild(li);
   });
+  $('clearrow').hidden = !tracks.length;
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('match').textContent = `Loudness match: ${matchOn ? 'on' : 'off'}`; $('match').classList.toggle('active', matchOn);
   $('blind').textContent = `Blind: ${blind ? 'on' : 'off'}`; $('blind').classList.toggle('active', blind);
-  const lb = $('loopband'), d = tracks.length ? duration() : 1;
-  if (loopA !== null && loopB !== null) { lb.style.display = 'block'; lb.style.left = `${loopA / d * 100}%`; lb.style.width = `${(loopB - loopA) / d * 100}%`; }
-  else lb.style.display = 'none';
+  $('loop').textContent = `Loop: ${loopOn ? 'on' : 'off'}`; $('loop').classList.toggle('active', loopOn);
+  // The band shows the looped range while looping; markers set while looping is off stay visible, dimmed.
+  const lb = $('loopband'), d = tracks.length ? duration() : 1, [lo, hi] = tracks.length ? loopRange() : [0, 0];
+  if (tracks.length && (loopOn || (loopA !== null && loopB !== null))) {
+    lb.style.display = 'block'; lb.style.opacity = loopOn ? 1 : 0.35;
+    lb.style.left = `${lo / d * 100}%`; lb.style.width = `${(hi - lo) / d * 100}%`;
+  } else lb.style.display = 'none';
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   // Legend: names stay in text ink; the swatch carries identity (light-mode slots 2-3 are < 3:1).
   const shown = view === 'diff' ? tracks.map((_, i) => i).slice(1) : tracks.map((_, i) => i);
@@ -397,7 +477,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => rend
 function tick() {
   if (tracks.length) {
     let p = position(); const d = duration();
-    if (playing && loopA !== null && loopB !== null && p >= loopB) { startAt(loopA); p = loopA; }
+    const [lo, hi] = loopRange();
+    if (playing && loopOn && p >= hi && hi > lo) { startAt(lo); p = lo; }
     else if (playing && p >= d) { stopSources(); playing = false; startOffset = d; render(); }
     $('fill').style.width = `${Math.min(p / d, 1) * 100}%`;
     $('cur').textContent = fmt(Math.min(p, d)); $('dur').textContent = fmt(d);
@@ -434,16 +515,14 @@ async function addFiles(files) {
       an.smoothingTimeConstant = 0.8;   // ~ the analyser's default: steady enough to read, still follows the beat
       an.minDecibels = -160; an.maxDecibels = 0;
       match.connect(gain).connect(ctx.destination); match.connect(an).connect(sink);
-      tracks.push({ name: f.name, buffer, lufs: level, match, gain, an, avg, slot: tracks.length });
+      // Slot = colour. Take the lowest free one so a track keeps its colour when another is removed.
+      let slot = 0; while (tracks.some(t => t.slot === slot)) slot++;
+      tracks.push({ name: f.name, buffer, lufs: level, match, gain, an, avg, slot });
       order.push(tracks.length - 1);
     } catch (e) { $('status').textContent = `Could not decode ${f.name}: ${e.message}`; return; }
   }
-  // Fix the dB axis from the loudest average-spectrum peak so it doesn't jump while playing.
-  const peak = Math.max(...tracks.map(t => 10 * Math.log10(Math.max(...t.avg) + 1e-30)));
-  yTop = Math.ceil((peak + 10) / 10) * 10;
-  const lens = new Set(tracks.map(t => t.buffer.duration.toFixed(1)));
-  $('status').textContent = `${tracks.length} track${tracks.length > 1 ? 's' : ''} loaded` +
-    (lens.size > 1 ? ' · lengths differ, so check they line up' : '');
+  if (!tracks.length) return;
+  fitAxis(); loadedStatus();
   if (playing) startAt(position());   // new tracks join at the current position
   applyGains();
 }
@@ -457,6 +536,9 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles
 $('play').onclick = togglePlay;
 $('match').onclick = () => { matchOn = !matchOn; applyGains(); };
 $('blind').onclick = () => toggleBlind();
+$('loop').onclick = () => { loopOn = !loopOn; render(); };
+$('clear').innerHTML = `${TRASH}ALL`; $('clear').onclick = clearTracks;
+$('example').onclick = loadExample;
 $('bar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * duration()); };
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
 
@@ -479,9 +561,10 @@ document.addEventListener('keydown', e => {
   else if (k === 'Tab') { const cur = order.indexOf(active); selectKey((cur + (e.shiftKey ? -1 : 1) + order.length) % order.length); }
   else if (k === 'ArrowRight') { seek(position() + (e.shiftKey ? 30 : 5)); }
   else if (k === 'ArrowLeft') { seek(position() - (e.shiftKey ? 30 : 5)); }
-  else if (k === '[') { loopA = position(); if (loopB !== null && loopB <= loopA) loopB = null; render(); }
-  else if (k === ']') { const p = position(); if (loopA === null) loopA = 0; if (p > loopA) loopB = p; render(); }
+  else if (k === '[') { loopA = position(); if (loopB !== null && loopB <= loopA) loopB = null; loopOn = true; render(); }
+  else if (k === ']') { const p = position(); if (loopA === null) loopA = 0; if (p > loopA) loopB = p; loopOn = true; render(); }
   else if (k === '\\') { loopA = loopB = null; render(); }
+  else if (k === 'l' || k === 'L') { loopOn = !loopOn; render(); }
   else if (k === 's' || k === 'S') { const v = ['live', 'avg', 'diff']; view = v[(v.indexOf(view) + 1) % 3]; render(); }
   else if (k === 'm' || k === 'M') { matchOn = !matchOn; applyGains(); }
   else if (k === 'b' || k === 'B') { toggleBlind(true); }
@@ -491,19 +574,30 @@ document.addEventListener('keydown', e => {
 });
 render();
 
-// Optional preload: a page can set window.PRELOAD_FILES to scripts that each push one
-// {name, b64 (FLAC)} onto window.PRELOAD. A local page may load scripts beside it but not fetch files.
-if (window.PRELOAD_FILES) (async () => {
-  for (const [i, src] of window.PRELOAD_FILES.entries()) {
-    $('status').textContent = `Loading track ${i + 1} of ${window.PRELOAD_FILES.length}…`;
+// Preload scripts each push one {name, b64 (FLAC)} onto window.PRELOAD. A local page may load
+// scripts beside it but not fetch files, so this works from file:// as well as from a server.
+async function loadScripts(srcs, folder) {
+  window.PRELOAD = [];
+  for (const [i, src] of srcs.entries()) {
+    $('status').textContent = `Loading track ${i + 1} of ${srcs.length}…`;
     const ok = await new Promise(res => { const s = document.createElement('script'); s.src = src;
-      s.onload = () => res(true); s.onerror = () => res(false); document.body.appendChild(s); });
-    if (!ok) { $('status').textContent = `Could not load ${src}. Open this page in Chrome or Safari with the tracks folder beside it, or drop files in.`; return; }
+      s.onload = () => { s.remove(); res(true); }; s.onerror = () => { s.remove(); res(false); }; document.body.appendChild(s); });
+    if (!ok) { $('status').textContent = `Could not load ${src}. Open this page in Chrome or Safari with the ${folder} folder beside it, or drop files in.`; return; }
   }
-  await addFiles(window.PRELOAD.map(t => ({ name: t.name,
+  const loaded = window.PRELOAD; window.PRELOAD = null;   // the decoded buffers replace the base64 copies
+  await addFiles(loaded.map(t => ({ name: t.name,
     arrayBuffer: () => fetch(`data:audio/flac;base64,${t.b64}`).then(r => r.arrayBuffer()) })));
-  window.PRELOAD = null;   // free the base64 copies once decoded
-})();
+}
+// Optional preload: a page can set window.PRELOAD_FILES to a list of such scripts.
+if (window.PRELOAD_FILES) loadScripts(window.PRELOAD_FILES, 'tracks');
+
+// Two sample-aligned 10 s clips: a song and its fat bass edit. A quick
+// way to see what the switcher and the Difference view do. Replaces whatever is loaded.
+async function loadExample() {
+  const b = $('example'); b.disabled = true;
+  try { clearTracks(); await loadScripts(['examples/1.js', 'examples/2.js'], 'examples'); }
+  finally { b.disabled = false; }
+}
 </script>
 </body>
 </html>

@@ -12,7 +12,10 @@ in the page and never leaves your computer.
 ## Use it
 
 Open `index.html` and drop in audio files: WAV, FLAC, MP3, M4A, or anything
-else your browser can decode. Tested in Chrome and Brave on macOS.
+else your browser can decode. **Load example** loads two 10 s clips, a song
+and its fat bass edit, to try it without files. The trash button on a track
+removes it; the one under the list removes them all. Tested in Chrome and
+Brave on macOS.
 
 | Key | Action |
 |-----|--------|
@@ -20,7 +23,8 @@ else your browser can decode. Tested in Chrome and Brave on macOS.
 | `Tab` | Next track |
 | `Space` | Play or pause |
 | `←` `→` | Seek 5 s (`Shift` for 30 s) |
-| `[` `]` | Set loop start and end at the playhead; `\` clears the loop |
+| `L` | Loop on or off; with no markers it loops the whole track |
+| `[` `]` | Set loop start and end at the playhead and turn looping on; `\` clears the markers |
 | `S` | Spectrum view: live, average, difference |
 | `M` | Loudness match on or off |
 | `B` / `R` | Blind mode / reveal |
@@ -63,4 +67,6 @@ Then add this line before `<main>` in `index.html`:
 
 ## Licence
 
-MIT
+The code is MIT. The example clips in `examples/` are not: they are 10 s
+excerpts of ESCAPE VELOCITY by [anabology](https://claudia.gallery) and of a
+fat bass edit of it by [aioue](https://aioue.net).
