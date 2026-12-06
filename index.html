@@ -236,7 +236,16 @@ async function averageSpectrum(buf) {
 
 const fmt = t => { t = Math.max(0, t); const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`; };
 const duration = () => Math.min(...tracks.map(t => t.buffer.duration));
-const position = () => playing ? startOffset + (ctx.currentTime - startCtxTime) : startOffset;
+// The playing sources loop natively, so the playhead wraps on the audio thread and we never see
+// it: recompute the wrap from the loop points those sources were given (playLoop), not the current
+// UI state, which may have changed since.
+let playLoop = null;        // [lo, hi] the playing sources loop between, or null when not looping
+const position = () => {
+  if (!playing) return startOffset;
+  const raw = startOffset + (ctx.currentTime - startCtxTime);
+  if (!playLoop || raw < playLoop[1]) return raw;
+  const [lo, hi] = playLoop; return lo + (raw - hi) % (hi - lo);
+};
 const refLufs = () => Math.min(...tracks.map(t => t.lufs));
 // Turn louder tracks down to the quietest; never boost into clipping.
 const matchDb = i => matchOn ? refLufs() - tracks[i].lufs : 0;
@@ -251,16 +260,34 @@ function applyGains() {
 }
 
 function stopSources() { sources.forEach(s => { try { s.stop(); } catch {} }); sources = []; }
+// Seamless looping: AudioBufferSourceNode.loop wraps each source on the audio thread, sample-accurate,
+// with no stop/restart gap. Every source gets the same loop points in seconds, so the tracks stay
+// locked to each other across the wrap. loopEnd is always set: a 0 would mean each buffer's own end,
+// and the tracks can differ in length.
+function setLoop(s) { const [lo, hi] = loopRange(); s.loop = loopOn; s.loopStart = lo; s.loopEnd = hi; }
 function startAt(offset) {
   stopSources();
-  const d = duration(); offset = Math.min(Math.max(0, offset), d - 0.01);
+  const d = duration(), [lo, hi] = loopRange(); offset = Math.min(Math.max(0, offset), d - 0.01);
+  if (loopOn && offset >= hi) offset = lo;   // past the loop end: browsers differ on where a source starting there plays
   const when = ctx.currentTime + 0.05;   // shared start time keeps every track aligned
   tracks.forEach(t => {
-    const s = ctx.createBufferSource(); s.buffer = t.buffer; s.connect(t.match);
+    const s = ctx.createBufferSource(); s.buffer = t.buffer; s.connect(t.match); setLoop(s);
     s.start(when, offset); sources.push(s);
   });
-  startCtxTime = when; startOffset = offset; playing = true;
+  startCtxTime = when; startOffset = offset; playLoop = loopOn ? [lo, hi] : null; playing = true;
 }
+// Apply a change to loopOn, the markers or the duration to sources that are already playing, without
+// restarting them: re-anchor the position, then hand the sources the new loop points.
+function retime() {
+  if (!playing) return;
+  if (ctx.currentTime < startCtxTime) return startAt(startOffset);   // not started yet: just reschedule
+  const p = position(), [lo, hi] = loopRange();
+  if (loopOn && p >= hi) return startAt(lo);   // already past the new end: jump back, as the old loop did
+  startOffset = p; startCtxTime = ctx.currentTime; playLoop = loopOn ? [lo, hi] : null;
+  sources.forEach(setLoop);
+}
+// Every loop control goes through here so playing sources pick up the change.
+function editLoop(change) { change(position()); retime(); render(); }
 let toggling = false;   // guards re-entry while ctx.resume() is pending, so one keypress toggles once
 async function togglePlay() {
   if (!tracks.length || toggling) return;
@@ -300,6 +327,7 @@ function removeTrack(ti) {
   if (loopB !== null && loopB > d) loopB = null;
   if (loopA !== null && loopA >= d) loopA = null;
   if (!playing) startOffset = Math.min(startOffset, d);
+  retime();   // loop end may have moved with the duration
   fitAxis(); loadedStatus(); applyGains();
 }
 function clearTracks() {
@@ -477,9 +505,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => rend
 function tick() {
   if (tracks.length) {
     let p = position(); const d = duration();
-    const [lo, hi] = loopRange();
-    if (playing && loopOn && p >= hi && hi > lo) { startAt(lo); p = lo; }
-    else if (playing && p >= d) { stopSources(); playing = false; startOffset = d; render(); }
+    // A looping playhead wraps before d, so this only fires with looping off.
+    if (playing && p >= d) { stopSources(); playing = false; startOffset = d; render(); }
     $('fill').style.width = `${Math.min(p / d, 1) * 100}%`;
     $('cur').textContent = fmt(Math.min(p, d)); $('dur').textContent = fmt(d);
     // Live data only while playing (a pause freezes the last frame), and only when the Live view
@@ -536,7 +563,7 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles
 $('play').onclick = togglePlay;
 $('match').onclick = () => { matchOn = !matchOn; applyGains(); };
 $('blind').onclick = () => toggleBlind();
-$('loop').onclick = () => { loopOn = !loopOn; render(); };
+$('loop').onclick = () => editLoop(() => { loopOn = !loopOn; });
 $('clear').innerHTML = `${TRASH}ALL`; $('clear').onclick = clearTracks;
 $('example').onclick = loadExample;
 $('bar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * duration()); };
@@ -561,10 +588,10 @@ document.addEventListener('keydown', e => {
   else if (k === 'Tab') { const cur = order.indexOf(active); selectKey((cur + (e.shiftKey ? -1 : 1) + order.length) % order.length); }
   else if (k === 'ArrowRight') { seek(position() + (e.shiftKey ? 30 : 5)); }
   else if (k === 'ArrowLeft') { seek(position() - (e.shiftKey ? 30 : 5)); }
-  else if (k === '[') { loopA = position(); if (loopB !== null && loopB <= loopA) loopB = null; loopOn = true; render(); }
-  else if (k === ']') { const p = position(); if (loopA === null) loopA = 0; if (p > loopA) loopB = p; loopOn = true; render(); }
-  else if (k === '\\') { loopA = loopB = null; render(); }
-  else if (k === 'l' || k === 'L') { loopOn = !loopOn; render(); }
+  else if (k === '[') { editLoop(p => { loopA = p; if (loopB !== null && loopB <= loopA) loopB = null; loopOn = true; }); }
+  else if (k === ']') { editLoop(p => { if (loopA === null) loopA = 0; if (p > loopA) loopB = p; loopOn = true; }); }
+  else if (k === '\\') { editLoop(() => { loopA = loopB = null; }); }
+  else if (k === 'l' || k === 'L') { editLoop(() => { loopOn = !loopOn; }); }
   else if (k === 's' || k === 'S') { const v = ['live', 'avg', 'diff']; view = v[(v.indexOf(view) + 1) % 3]; render(); }
   else if (k === 'm' || k === 'M') { matchOn = !matchOn; applyGains(); }
   else if (k === 'b' || k === 'B') { toggleBlind(true); }
