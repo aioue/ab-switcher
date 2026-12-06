@@ -51,8 +51,10 @@
   button.key { padding: 0; border: 0; }
   button.key:hover { color: var(--neon2); box-shadow: 0 0 12px rgba(255,43,214,.45); }
   .key svg { width: 15px; height: 15px; }
-  #clearrow { display: flex; justify-content: flex-end; margin: -8px 15px 18px; }
-  #clear { width: auto; gap: 6px; display: flex; padding: 0 9px; font-size: 12px; letter-spacing: .06em; }
+  /* Flush with the row ends. Right padding 21.5px = row border 1 + row padding 14 + half the 28px tile
+     - half the 15px icon, so this trash icon sits in the same column as the row trash icons above. */
+  #clearrow { display: flex; justify-content: flex-end; margin: -8px 0 18px; }
+  #clear { width: auto; gap: 8px; display: flex; padding: 0 21.5px 0 12px; font-size: 12px; letter-spacing: .06em; }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
@@ -564,7 +566,7 @@ $('play').onclick = togglePlay;
 $('match').onclick = () => { matchOn = !matchOn; applyGains(); };
 $('blind').onclick = () => toggleBlind();
 $('loop').onclick = () => editLoop(() => { loopOn = !loopOn; });
-$('clear').innerHTML = `${TRASH}ALL`; $('clear').onclick = clearTracks;
+$('clear').innerHTML = `ALL${TRASH}`; $('clear').onclick = clearTracks;
 $('example').onclick = loadExample;
 $('bar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * duration()); };
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
