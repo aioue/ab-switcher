@@ -18,6 +18,13 @@ and its fat bass edit, to try it without files. The ✕ button on a track
 removes it; **All ✕** under the list removes them all. Tested in Chrome and
 Brave on macOS.
 
+Your last session comes back on refresh: the tracks, which one is playing,
+loop markers, view, loudness match, blind mode and the playhead position (it
+does not start playing; browsers need a keypress first). It lives in this
+browser's IndexedDB and never leaves your computer. **All ✕** deletes it.
+If the browser's storage is full, the status line says so and playback is
+unaffected.
+
 | Key | Action |
 |-----|--------|
 | `1`–`9` | Switch to that track |
@@ -29,7 +36,7 @@ Brave on macOS.
 | `[` `]` | Set loop start and end at the playhead and turn looping on; `\` clears the markers |
 | `S` | Spectrum view: live, average, difference |
 | `M` | Loudness match on or off |
-| `B` / `R` | Blind mode / reveal |
+| `B` / `R` | Blind mode / reveal (`R` again or `Esc` closes it) |
 
 ## What it does
 
@@ -39,11 +46,21 @@ Brave on macOS.
   loudness (ITU-R BS.1770, in LUFS) and turns louder tracks down to the
   quietest. Without it, the louder version tends to win.
 - **Blind mode.** Shuffles which key plays which track and hides the names
-  and the spectrum. `R` shows the mapping.
+  and the spectrum. `R` opens a panel listing which key plays which track;
+  blind stays on and the spectrum stays hidden.
 - **Spectrum.** *Live* shows every track at the playhead, not only the one
   you hear. *Average* is the whole-track spectrum. *Difference* is each track
   minus the first, so a flat line means nothing changed in that range. Hover
   for values.
+- **Share.** The **Share** button downloads one HTML file
+  (`ab-switcher-YYYY-MM-DD.html`) with your tracks and settings inside. It
+  opens anywhere, including from a file, with nothing else needed. It holds
+  every track's audio file, so it can be large; the status line shows the
+  size and warns above 200 MB. Opening a shared page never touches your own
+  saved session.
+- **Memory warning.** Decoded audio takes about ten times the size of the
+  files. Above 500 MB the status line says how much is in memory: close
+  other tabs or load fewer tracks.
 - **One tab at a time.** Starting playback pauses the page in any other tab,
   so two copies never play over each other.
 

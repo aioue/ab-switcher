@@ -28,6 +28,13 @@
   h1 { display: inline-block; font: 700 22px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px;
        background: linear-gradient(90deg, var(--neon), var(--neon2)); -webkit-background-clip: text; background-clip: text;
        color: transparent; filter: drop-shadow(0 0 10px rgba(0,240,255,.35)); }
+  /* inherit keeps the h1's transparent text, so the gradient shows through the link. */
+  h1 a { color: inherit; text-decoration: none; }
+  .tools { display: flex; align-items: center; gap: 14px; }
+  /* Faded so the source link doesn't compete with the one filled button. */
+  #gh { display: inline-flex; color: var(--muted); opacity: .5; transition: opacity .12s, color .12s; }
+  #gh:hover, #gh:focus-visible { opacity: 1; color: var(--neon); }
+  #gh svg { width: 20px; height: 20px; }
   /* display:flex/grid on an id rule beats the UA [hidden] rule, so hidden rows would still show. */
   [hidden] { display: none !important; }
   .top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 1em; }
@@ -101,6 +108,10 @@
   #status { color: var(--muted); margin-left: auto; font: 12px var(--mono); }
   .panel { margin-top: 18px; background: rgba(18,18,31,.9); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px;
            box-shadow: 0 0 0 1px rgba(255,43,214,.06), 0 10px 40px rgba(0,0,0,.45); }
+  /* R reveal: the .panel look with #tip's dark fill, neon border and mono type. */
+  #reveal { background: rgba(7,7,13,.95); border-color: var(--neon); box-shadow: 0 0 16px rgba(0,240,255,.3); font: 12px/1.5 var(--mono); padding-bottom: 12px; }
+  #reveal .r { display: flex; align-items: center; gap: 12px; padding: 3px 0; }
+  #reveal #revclose { margin-left: auto; }
   .panel-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
   .panel-head h2 { font: 700 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; margin: 0; color: var(--neon2);
                    text-shadow: 0 0 8px rgba(255,43,214,.5); }
@@ -143,8 +154,11 @@
 <body>
 <main>
   <div class="top">
-    <h1>A/B switcher</h1>
-    <button id="example" class="cta" title="Load two 10 s versions of one track">LOAD EXAMPLE</button>
+    <h1><a href="https://aioue.net/ab-switcher/">A/B switcher</a></h1>
+    <div class="tools">
+      <a id="gh" href="https://github.com/aioue/ab-switcher" aria-label="Source on GitHub" title="Source on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+      <button id="example" class="cta" title="Load two 10 s versions of one track">LOAD EXAMPLE</button>
+    </div>
   </div>
   <p class="sub">Compare versions of an audio track, e.g. compare track EQ, noise cancellation algorithms, microphone quality, etc.</p>
   <p class="sub">All tracks play in sync, and a keypress switches which one you hear without losing your place.</p>
@@ -164,7 +178,13 @@
     <button id="match" title="Gain each track to the quietest one's loudness">Loudness match: off</button>
     <button id="blind" title="Shuffle which key plays which track and hide names">Blind: off</button>
     <span id="status">No tracks loaded</span>
+    <button id="share" hidden title="Download one HTML file with these tracks inside, to send to someone">Share</button>
   </div>
+
+  <section class="panel" id="reveal" aria-label="Blind mapping" hidden>
+    <div class="panel-head"><h2>Reveal</h2><button id="revclose" class="key" aria-label="Close" title="Close (Esc or R)"></button></div>
+    <div id="revlist"></div>
+  </section>
 
   <section class="panel" aria-label="Spectrum">
     <div class="panel-head">
@@ -197,13 +217,18 @@
   </div>
 
   <footer>
-    Example: <a href="https://www.youtube.com/watch?v=C3fxudvU-UU">ESCAPE VELOCITY</a> by <a href="https://claudia.gallery">anabology</a>
-    · <a href="https://www.youtube.com/watch?v=KVgJdvNl1s0">fat bass edit</a> by <a href="https://aioue.net">aioue</a><br>
+    <span id="credit">Example: <a href="https://www.youtube.com/watch?v=C3fxudvU-UU">ESCAPE VELOCITY</a> by <a href="https://claudia.gallery">anabology</a>
+    · <a href="https://www.youtube.com/watch?v=KVgJdvNl1s0">fat bass edit</a> by <a href="https://aioue.net">aioue</a><br></span>
     A/B switcher by <a href="https://aioue.net">aioue.net</a> · <a href="https://github.com/aioue/ab-switcher">source</a> (MIT)
   </footer>
 </main>
 
 <script>
+// Pristine copy of this page's markup, taken before anything renders, for Share to re-serialise. Cloned
+// without #shared: on a shared page that script holds every track's base64, which would otherwise sit in
+// memory a second time (the tracks are already in tracks[] as bytes).
+const PRISTINE = (() => { const c = document.documentElement.cloneNode(true); c.querySelector('#shared')?.remove();
+  return '<!doctype html>\n' + c.outerHTML; })();
 // Every track gets its own source on one AudioContext, all started at the same context time, so
 // they stay sample-locked. Graph per track: source -> match (loudness gain) -> gain (on/off) -> out,
 // and match -> analyser, so every track's live spectrum is visible while only one is audible.
@@ -215,7 +240,7 @@ const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint
 const chan = 'BroadcastChannel' in window ? new BroadcastChannel('ab-switcher') : null;
 const FFT = 16384;          // 2.9 Hz bins at 48 kHz: fine enough to resolve the 20-60 Hz sub region
 const sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);  // keeps analysers pulled
-const tracks = [];          // {name, buffer, lufs, match, gain, an, avg, slot}
+const tracks = [];          // {name, type, bytes (original file), buffer, lufs, match, gain, an, avg, slot}
 let sources = [], playing = false, startCtxTime = 0, startOffset = 0;
 let active = 0, matchOn = false, blind = false, order = [];   // order[key index] = track index
 // loopOn decides whether playback loops; the markers only set where. A missing marker means the
@@ -226,6 +251,51 @@ const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
   '<path d="M6 6l12 12M18 6L6 18"/></svg>';
 const RAMP = 0.005;         // 5 ms crossfade: short enough to feel instant, long enough to avoid clicks
 const $ = id => document.getElementById(id);
+
+// --- Session persistence (IndexedDB). 'last' holds the tracks' original compressed bytes (not the decoded
+// PCM) plus state. State-only changes write a small separate 'state' key, so a seek or key press never
+// rewrites hundreds of MB; a full save deletes it again. Everything is best-effort: private mode or a full
+// disk must never touch playback.
+const MB = 1048576;
+// A shared or preloaded page brings its own tracks: it neither restores nor overwrites the visitor's session.
+const persist = !window.SHARED && !window.PRELOAD_FILES;
+let restoring = false, dbp = null, dbq = Promise.resolve(), stateTimer = 0;   // restoring: don't save half-loaded state
+const idbOpen = () => dbp ||= new Promise((res, rej) => {
+  const r = indexedDB.open('ab-switcher', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('session');
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbp = null; }; res(r.result); };
+  r.onerror = () => rej(r.error);
+}).catch(e => { dbp = null; throw e; });   // forget a failed open so a later save can retry
+// One transaction; resolves with the result of the request (or array of requests) fn returns.
+const idb = (mode, fn) => idbOpen().then(db => new Promise((res, rej) => {
+  const t = db.transaction('session', mode), out = fn(t.objectStore('session'));
+  t.oncomplete = () => res(Array.isArray(out) ? out.map(r => r.result) : out?.result);
+  t.onerror = e => rej(e.target.error); t.onabort = () => rej(t.error);
+}));
+// Queued, so writes land in call order and a late state write can't resurrect a cleared session.
+const idbRun = fn => dbq = dbq.then(() => idb('readwrite', fn)).catch(e => {
+  console.warn('ab-switcher: session not saved', e);
+  if (e?.name === 'QuotaExceededError') $('status').textContent = "Couldn't save this session: browser storage is full";
+});
+const snapshot = () => ({ active, order, blind, loopA, loopB, loopOn, view, matchOn, position: position() });
+// Call after any change to the track set (add, remove, rename, reorder, clear): rewrites the bytes.
+// An empty set deletes the saved session, which is what ALL clears.
+function saveSession() {
+  if (!persist || restoring) return;
+  clearTimeout(stateTimer);
+  if (!tracks.length) return idbRun(s => { s.delete('last'); s.delete('state'); });
+  const rec = { tracks: tracks.map(t => ({ name: t.name, type: t.type, bytes: t.bytes })), state: snapshot() };
+  idbRun(s => { s.put(rec, 'last'); s.delete('state'); });
+}
+// State only. Debounced 400 ms (render fires on every key and seek); now=true flushes on page hide.
+function saveState(now) {
+  if (!persist || restoring || !tracks.length) return;
+  clearTimeout(stateTimer);
+  const go = () => idbRun(s => s.put(snapshot(), 'state'));
+  if (now) go(); else stateTimer = setTimeout(go, 400);
+}
+addEventListener('pagehide', () => saveState(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(true); });
 
 // --- Integrated loudness, ITU-R BS.1770: K-weighting, 400 ms blocks with 75% overlap,
 // absolute gate -70 LUFS, relative gate -10 LU. Used so loudness never decides the comparison.
@@ -382,7 +452,7 @@ function removeTrack(ti) {
   if (loopA !== null && loopA >= d) loopA = null;
   if (!playing) startOffset = Math.min(startOffset, d);
   retime();   // loop end may have moved with the duration
-  fitAxis(); loadedStatus(); applyGains();
+  fitAxis(); loadedStatus(); applyGains(); saveSession();
 }
 function clearTracks() {
   stopSources(); tracks.forEach(dropNodes);
@@ -390,12 +460,15 @@ function clearTracks() {
   active = 0; playing = false; startOffset = 0; loopA = loopB = null;
   $('fill').style.width = '0'; $('cur').textContent = $('dur').textContent = fmt(0);
   $('status').textContent = 'No tracks loaded';
-  render();
+  render(); saveSession();
 }
-function loadedStatus() {
+function loadedStatus(msg) {
   const lens = new Set(tracks.map(t => t.buffer.duration.toFixed(1)));
-  $('status').textContent = `${tracks.length} track${tracks.length > 1 ? 's' : ''} loaded` +
-    (lens.size > 1 ? ' · lengths differ, so check they line up' : '');
+  // Decoded audio is float32 (4 bytes a sample), roughly 10x the file: tabs that hold too much get killed.
+  const mb = tracks.reduce((a, t) => a + t.buffer.length * t.buffer.numberOfChannels * 4, 0) / MB;
+  $('status').textContent = (msg ?? `${tracks.length} track${tracks.length > 1 ? 's' : ''} loaded`) +
+    (lens.size > 1 ? ' · lengths differ, so check they line up' : '') +
+    (mb > 500 ? ` · ${Math.round(mb)} MB of audio in memory: close other tabs or load fewer tracks` : '');
 }
 // Fix the dB axis from the loudest average-spectrum peak so it doesn't jump while playing.
 function fitAxis() {
@@ -433,6 +506,7 @@ function render() {
     li.onclick = () => selectKey(k);
     list.appendChild(li);
   });
+  $('share').hidden = !tracks.length; renderReveal();
   $('clearrow').hidden = $('bar').hidden = $('time').hidden = !tracks.length;
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('match').textContent = `Loudness match: ${matchOn ? 'on' : 'off'}`; $('match').classList.toggle('active', matchOn);
@@ -463,6 +537,20 @@ function render() {
   // Hidden in blind mode (empty note). The tooltip text is mirrored into aria-label for screen readers.
   $('infotip').textContent = note; $('info').setAttribute('aria-label', note); $('info').hidden = !note;
   specDirty = true;
+  saveState();
+}
+// The R panel only maps keys to names; blind state and the (hidden) spectrum are untouched.
+let revealOn = false;
+function renderReveal() {
+  if (!blind || !tracks.length) revealOn = false;   // nothing to reveal, and don't reopen on the next blind
+  const p = $('reveal'); p.hidden = !revealOn; if (!revealOn) return;
+  const l = $('revlist'); l.innerHTML = '';
+  order.forEach((ti, k) => {
+    const r = document.createElement('div'); r.className = 'r';
+    r.innerHTML = '<span class="key">' + (k + 1) + '</span><i class="sw"></i><span class="name"></span>';
+    r.querySelector('.sw').style.background = color(ti); r.querySelector('.name').textContent = tracks[ti].name;
+    l.appendChild(r);
+  });
 }
 
 // --- Spectrum canvas
@@ -596,7 +684,8 @@ async function addFiles(files) {
     if (tracks.length >= 9) break;
     $('status').textContent = `Decoding ${f.name}…`;
     try {
-      const buffer = await ctx.decodeAudioData(await f.arrayBuffer());
+      const ab = await f.arrayBuffer(), bytes = ab.slice(0);   // decodeAudioData detaches ab; keep the file for save and Share
+      const buffer = await ctx.decodeAudioData(ab);
       $('status').textContent = `Measuring loudness of ${f.name}…`;
       const level = await lufs(buffer);
       $('status').textContent = `Analysing spectrum of ${f.name}…`;
@@ -608,14 +697,14 @@ async function addFiles(files) {
       match.connect(gain).connect(ctx.destination); match.connect(an).connect(sink);
       // Slot = colour. Take the lowest free one so a track keeps its colour when another is removed.
       let slot = 0; while (tracks.some(t => t.slot === slot)) slot++;
-      tracks.push({ name: f.name, buffer, lufs: level, match, gain, an, avg, slot });
+      tracks.push({ name: f.name, type: f.type || '', bytes, buffer, lufs: level, match, gain, an, avg, slot });
       order.push(tracks.length - 1);
-    } catch (e) { $('status').textContent = `Could not decode ${f.name}: ${e.message}`; return; }
+    } catch (e) { $('status').textContent = `Could not decode ${f.name}: ${e.message}`; if (tracks.length) saveSession(); return; }
   }
   if (!tracks.length) return;
   fitAxis(); loadedStatus();
   if (playing) startAt(position());   // new tracks join at the current position
-  applyGains();
+  applyGains(); saveSession();
 }
 
 const drop = $('drop');
@@ -629,7 +718,8 @@ $('match').onclick = () => { matchOn = !matchOn; applyGains(); };
 $('blind').onclick = () => toggleBlind();
 $('loop').onclick = () => editLoop(() => { loopOn = !loopOn; });
 $('clear').innerHTML = `ALL${CROSS}`; $('clear').onclick = clearTracks;
-$('example').onclick = loadExample;
+$('share').onclick = share;
+$('revclose').innerHTML = CROSS; $('revclose').onclick = () => { revealOn = false; render(); };
 // Scrub with pointer events (mouse, touch, pen). Only the release seeks: every seek restarts all the
 // sources, so seeking on each move would sound choppy.
 const barT = e => { const r = $('bar').getBoundingClientRect(); return Math.min(Math.max(0, (e.clientX - r.left) / r.width), 1) * duration(); };
@@ -692,7 +782,8 @@ document.addEventListener('keydown', e => {
   else if (k === 's' || k === 'S') { const v = ['live', 'avg', 'diff']; view = v[(v.indexOf(view) + 1) % 3]; render(); }
   else if (k === 'm' || k === 'M') { matchOn = !matchOn; applyGains(); }
   else if (k === 'b' || k === 'B') { toggleBlind(true); }
-  else if (k === 'r' || k === 'R') { if (blind) { const names = order.map((ti, i) => `${i + 1} = ${tracks[ti].name}`).join('\n'); alert(names); } }
+  else if (k === 'r' || k === 'R') { if (blind) { revealOn = !revealOn; render(); } }
+  else if (k === 'Escape' && revealOn) { revealOn = false; render(); }
   else return;
   e.preventDefault();
 });
@@ -709,12 +800,90 @@ async function loadScripts(srcs, folder) {
     if (!ok) { $('status').textContent = `Could not load ${src}. Open this page in Chrome or Safari with the ${folder} folder beside it, or drop files in.`; return; }
   }
   const loaded = window.PRELOAD; window.PRELOAD = null;   // the decoded buffers replace the base64 copies
-  await addFiles(loaded.map(t => ({ name: t.name,
-    arrayBuffer: () => fetch(`data:audio/flac;base64,${t.b64}`).then(r => r.arrayBuffer()) })));
+  await addFiles(loaded.map(t => dataFile(t.name, 'audio/flac', t.b64)));
 }
-// Optional preload: a page can set window.PRELOAD_FILES to a list of such scripts.
-if (window.PRELOAD_FILES) loadScripts(window.PRELOAD_FILES, 'tracks');
+// A file-like object for addFiles from base64 data. fetch on a data: URL decodes it without a big binary string.
+const dataFile = (name, type, b64) => ({ name, type,
+  arrayBuffer: () => fetch(`data:${type};base64,${b64}`).then(r => r.arrayBuffer()) });
 
+// Put saved or shared state back. Everything is validated: the data may come from an older version or a
+// hand-edited file, and a bad value must not stop the tracks loading.
+function applyState(s) {
+  if (!s || !tracks.length) return;
+  const n = tracks.length, num = v => typeof v === 'number' && isFinite(v) ? v : null, idx = v => Number.isInteger(v) && v >= 0 && v < n;
+  matchOn = !!s.matchOn; loopOn = !!s.loopOn; loopA = num(s.loopA); loopB = num(s.loopB);
+  if (['live', 'avg', 'diff'].includes(s.view)) view = s.view;
+  blind = !!s.blind;
+  if (Array.isArray(s.order) && s.order.length === n && s.order.every(idx) && new Set(s.order).size === n) order = s.order;
+  else { order = tracks.map((_, i) => i); blind = false; }
+  active = idx(s.active) ? s.active : 0;
+  const d = duration();   // the shortest track sets it, and a track may have failed to decode
+  if (loopB !== null && loopB > d) loopB = null;
+  if (loopA !== null && loopA >= d) loopA = null;
+  if (loopA !== null && loopB !== null && loopB <= loopA) loopA = loopB = null;
+  startOffset = Math.min(Math.max(0, num(s.position) ?? 0), d);   // paused: browsers block audio without a gesture
+  applyGains();
+}
+async function restoreSession() {
+  restoring = true;
+  try {
+    const [last, st] = await idb('readonly', s => [s.get('last'), s.get('state')]);
+    if (!last?.tracks?.length) return;
+    await addFiles(last.tracks.map(t => ({ name: t.name, type: t.type, arrayBuffer: async () => t.bytes })));   // addFiles copies the bytes before decoding
+    if (!tracks.length) return;
+    applyState(st || last.state);
+    if (tracks.length === last.tracks.length) loadedStatus(`Restored ${tracks.length} track${tracks.length > 1 ? 's' : ''} from your last session`);
+  } catch (e) { console.warn('ab-switcher: restore failed', e); }
+  finally { restoring = false; }
+}
+async function loadShared() {
+  const { tracks: ts, state } = window.SHARED; window.SHARED = null;
+  $('shared')?.remove();   // the base64 text in the DOM is the largest thing on the page
+  await addFiles(ts.map(t => dataFile(t.name, t.type || '', t.b64)));
+  applyState(state);
+}
+// Startup: a shared page's own tracks win; a PRELOAD page loads its scripts; otherwise bring back the last session.
+if (window.SHARED) loadShared();
+else if (window.PRELOAD_FILES) loadScripts(window.PRELOAD_FILES, 'tracks');
+else restoreSession();
+
+// Share: one self-contained HTML file with the tracks and state inside. Built as Blob parts so the whole
+// thing is never one string; base64 in 30000-byte chunks (a multiple of 3, so chunks join without padding)
+// because String.fromCharCode.apply overflows the stack on big arrays.
+const MARK = '/*@shared@*/';
+async function share() {
+  const btn = $('share'); btn.disabled = true;
+  try {
+    $('status').textContent = 'Building the shared page…';
+    const doc = new DOMParser().parseFromString(PRISTINE, 'text/html');
+    doc.getElementById('example')?.remove(); doc.getElementById('credit')?.remove();
+    const main = [...doc.scripts].pop();   // the last script is this one; #shared goes just before it
+    main.textContent = main.textContent.replace(/\/\/ example:start[\s\S]*?\/\/ example:end\n?/, '');
+    const sh = doc.createElement('script'); sh.id = 'shared'; sh.textContent = MARK; main.before(sh);
+    const html = '<!doctype html>\n' + doc.documentElement.outerHTML, cut = html.indexOf(MARK);   // first hit is #shared: it precedes this script's own copy of MARK
+    const json = x => JSON.stringify(x).replace(/</g, '\\u003c');   // a name containing a closing script tag must not end the script
+    const parts = [html.slice(0, cut), `window.SHARED={state:${json(snapshot())},tracks:[`];
+    for (const [i, t] of tracks.entries()) {
+      parts.push(`${i ? ',' : ''}{"name":${json(t.name)},"type":${json(t.type)},"b64":"`);
+      const u = new Uint8Array(t.bytes);
+      for (let o = 0; o < u.length; o += 30000) parts.push(btoa(String.fromCharCode.apply(null, u.subarray(o, o + 30000))));
+      parts.push('"}');
+      await new Promise(r => setTimeout(r));   // let the page breathe between tracks
+    }
+    parts.push(']};', html.slice(cut + MARK.length));
+    const blob = new Blob(parts, { type: 'text/html' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `ab-switcher-${new Date().toLocaleDateString('sv-SE')}.html`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('status').textContent = `Saved ${a.download} (${(blob.size / MB).toFixed(1)} MB)` +
+      (blob.size > 200 * MB ? ' · over 200 MB: it may be slow to open, and too big to send' : '');
+  } catch (e) { $('status').textContent = `Could not build the shared page: ${e.message}`; }
+  finally { btn.disabled = false; }
+}
+
+// The example loader sits between two marker comments that Share strips from its copy, so a shared page
+// neither mentions nor loads the examples.
+// example:start
 // Two sample-aligned 10 s clips: a song and its fat bass edit. A quick
 // way to see what the switcher and the Difference view do. Replaces whatever is loaded.
 async function loadExample() {
@@ -722,6 +891,8 @@ async function loadExample() {
   try { clearTracks(); await loadScripts(['examples/1.js', 'examples/2.js'], 'examples'); }
   finally { b.disabled = false; }
 }
+$('example').onclick = loadExample;
+// example:end
 </script>
 </body>
 </html>
