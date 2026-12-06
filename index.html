@@ -1084,10 +1084,15 @@ async function share() {
 // neither mentions nor loads the examples.
 // example:start
 // Two sample-aligned 10 s clips: a song and its fat bass edit. A quick
-// way to see what the switcher and the Difference view do. Replaces whatever is loaded.
+// way to see what the switcher and the Difference view do. Replaces whatever is loaded, settings
+// included: the example should always look the same, and a leftover blind mode or loop would hide what it shows.
 async function loadExample() {
   const b = $('example'); b.disabled = true;
-  try { clearTracks(); await loadScripts(['examples/1.js', 'examples/2.js'], 'examples'); }
+  try {
+    clearTracks();   // also stops playback and clears the loop markers
+    blind = matchOn = loopOn = revealOn = false; view = 'live'; nudge = 0;
+    await loadScripts(['examples/1.js', 'examples/2.js'], 'examples');
+  }
   finally { b.disabled = false; }
 }
 $('example').onclick = loadExample;
