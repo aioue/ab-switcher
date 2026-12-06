@@ -52,18 +52,28 @@
   .key { flex: none; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center;
          font: 700 14px var(--mono); background: var(--bar); color: var(--muted); }
   li.on .key:not(.del) { background: var(--neon); color: var(--accent-fg); box-shadow: 0 0 12px rgba(0,240,255,.6); }
-  /* Remove buttons share the key-number tile; the selected row lights only its number, not its trash. */
+  /* Remove buttons share the key-number tile; the selected row lights only its number, not its cross. */
   button.key { padding: 0; border: 0; }
   button.key:hover { color: var(--neon2); box-shadow: 0 0 12px rgba(255,43,214,.45); }
   .key svg { width: 15px; height: 15px; }
-  /* A row trash icon's centre is 1 (border) + 14 (padding) + 14 (half the 28px tile) = 29px from the row's
+  /* A row remove icon's centre is 1 (border) + 14 (padding) + 14 (half the 28px tile) = 29px from the row's
      right edge. ALL's icon centre is margin + 12 (padding) + 7.5 (half the 15px icon), so margin = 9.5px
      puts it in the same column; the button itself sits 9.5px in from the row ends. */
   #clearrow { display: flex; justify-content: flex-end; margin: -8px 9.5px 18px 0; }
   #clear { width: auto; gap: 8px; display: flex; padding: 0 12px; font-size: 12px; letter-spacing: .06em; }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+  .meta { position: relative; color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+  /* LUFS explanation, shown 100 ms after hover (a title= tooltip waits far longer). visibility+opacity
+     because display can't take a delay; no delay on hide. Right-aligned to the meta text, which sits near
+     the row's right end, and capped to the viewport (100px = row inset + remove tile) so a phone can't
+     overflow. No row has overflow:hidden, so it isn't clipped. */
+  .metatip { visibility: hidden; opacity: 0; position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 2;
+             width: max-content; max-width: min(320px, calc(100vw - 100px)); white-space: normal; text-align: left;
+             background: rgba(7,7,13,.95); border: 1px solid var(--neon); border-radius: 8px; padding: 6px 9px;
+             font: 12px/1.5 var(--mono); color: var(--fg); box-shadow: 0 0 16px rgba(0,240,255,.3); pointer-events: none; }
+  .metatip:empty { display: none; }
+  .meta:hover .metatip { visibility: visible; opacity: 1; transition: opacity .12s 100ms, visibility 0s 100ms; }
   /* touch-action none: a horizontal finger drag scrubs instead of scrolling the page. The faint 6px
      tick lines are texture only (alpha .04), kept under the fill and loop band. */
   #barwrap { position: relative; }
@@ -174,6 +184,7 @@
     <tr><td><kbd>Tab</kbd></td><td>next track</td></tr>
     <tr><td><kbd>Space</kbd></td><td>play / pause</td></tr>
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>seek 5 s (<kbd>Shift</kbd> for 30 s)</td></tr>
+    <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>seek 0.1 s (<kbd>Shift</kbd> for 0.5 s)</td></tr>
     <tr><td><kbd>M</kbd></td><td>toggle loudness match</td></tr>
   </table>
   <table>
@@ -211,8 +222,8 @@ let active = 0, matchOn = false, blind = false, order = [];   // order[key index
 // track's start (loopA) or end (loopB), so looping with no markers repeats the whole track.
 let loopA = null, loopB = null, loopOn = false, view = 'live';
 const loopRange = () => [loopA ?? 0, loopB ?? duration()];
-const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M6 6l12 12M18 6L6 18"/></svg>';
 const RAMP = 0.005;         // 5 ms crossfade: short enough to feel instant, long enough to avoid clicks
 const $ = id => document.getElementById(id);
 
@@ -407,12 +418,15 @@ function render() {
     const t = tracks[ti], li = document.createElement('li');
     if (ti === active) li.className = 'on';
     const g = matchDb(ti);
-    li.innerHTML = `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"></span>` +
-      `<button class="key del">${TRASH}</button>`;
+    li.innerHTML = `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"><span class="mt"></span><span class="metatip"></span></span>` +
+      `<button class="key del">${CROSS}</button>`;
     li.querySelector('.sw').style.background = blind ? 'transparent' : color(ti);
     li.querySelector('.name').textContent = blind ? `Track ${k + 1}` : t.name;
-    li.querySelector('.meta').textContent = blind ? '' :
-      `${t.lufs.toFixed(1)} LUFS${matchOn && Math.abs(g) > 0.05 ? ` · ${g.toFixed(1)} dB` : ''}`;
+    const showDb = matchOn && Math.abs(g) > 0.05;
+    li.querySelector('.mt').textContent = blind ? '' : `${t.lufs.toFixed(1)} LUFS${showDb ? ` · ${g.toFixed(1)} dB` : ''}`;
+    li.querySelector('.metatip').textContent = blind ? '' :   // empty in blind mode: the tip is then hidden
+      'Loudness: how loud this track sounds overall, measured the way streaming services do (LUFS). Closer to 0 is louder; 1 LUFS is about 1 dB.' +
+      (showDb ? ' With loudness match on, the dB figure is how much this track is turned down to match the quietest.' : '');
     const del = li.querySelector('.del');
     del.title = `Remove ${blind ? `track ${k + 1}` : t.name}`; del.setAttribute("aria-label", del.title);
     del.onclick = e => { e.stopPropagation(); removeTrack(ti); };   // don't also select the row
@@ -614,7 +628,7 @@ $('play').onclick = togglePlay;
 $('match').onclick = () => { matchOn = !matchOn; applyGains(); };
 $('blind').onclick = () => toggleBlind();
 $('loop').onclick = () => editLoop(() => { loopOn = !loopOn; });
-$('clear').innerHTML = `ALL${TRASH}`; $('clear').onclick = clearTracks;
+$('clear').innerHTML = `ALL${CROSS}`; $('clear').onclick = clearTracks;
 $('example').onclick = loadExample;
 // Scrub with pointer events (mouse, touch, pen). Only the release seeks: every seek restarts all the
 // sources, so seeking on each move would sound choppy.
@@ -668,6 +682,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'Tab') { const cur = order.indexOf(active); selectKey((cur + (e.shiftKey ? -1 : 1) + order.length) % order.length); }
   else if (k === 'ArrowRight') { seek(position() + (e.shiftKey ? 30 : 5)); }
   else if (k === 'ArrowLeft') { seek(position() - (e.shiftKey ? 30 : 5)); }
+  // Fine seek on e.code: Shift turns , . into < > in e.key. No e.repeat check, so holding the key repeats.
+  else if (e.code === 'Comma') { seek(position() - (e.shiftKey ? 0.5 : 0.1)); }
+  else if (e.code === 'Period') { seek(position() + (e.shiftKey ? 0.5 : 0.1)); }
   else if (k === '[') { editLoop(p => { loopA = p; if (loopB !== null && loopB <= loopA) loopB = null; loopOn = true; }); }
   else if (k === ']') { editLoop(p => { if (loopA === null) loopA = 0; if (p > loopA) loopB = p; loopOn = true; }); }
   else if (k === '\\') { editLoop(() => { loopA = loopB = null; }); }

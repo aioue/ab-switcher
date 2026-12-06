@@ -14,8 +14,8 @@ in the page and never leaves your computer.
 
 Open `index.html` and drop in audio files: WAV, FLAC, MP3, M4A, or anything
 else your browser can decode. **Load example** loads two 10 s clips, a song
-and its fat bass edit, to try it without files. The trash button on a track
-removes it; the one under the list removes them all. Tested in Chrome and
+and its fat bass edit, to try it without files. The ✕ button on a track
+removes it; **All ✕** under the list removes them all. Tested in Chrome and
 Brave on macOS.
 
 | Key | Action |
@@ -24,6 +24,7 @@ Brave on macOS.
 | `Tab` | Next track |
 | `Space` | Play or pause |
 | `←` `→` | Seek 5 s (`Shift` for 30 s) |
+| `,` `.` | Seek 0.1 s (`Shift` for 0.5 s) |
 | `L` | Loop on or off; with no markers it loops the whole track |
 | `[` `]` | Set loop start and end at the playhead and turn looping on; `\` clears the markers |
 | `S` | Spectrum view: live, average, difference |
