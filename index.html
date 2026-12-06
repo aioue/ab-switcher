@@ -11,7 +11,7 @@
   :root {
     color-scheme: dark;
     --bg: #07070d; --fg: #e9e6ff; --muted: #8b88b4; --card: #12121f; --line: #2b2946; --grid: #1d1b33;
-    --neon: #00f0ff; --neon2: #ff2bd6; --accent-fg: #050509; --bar: #1a1830; --loop: rgba(255,43,214,.20);
+    --neon: #00f0ff; --neon2: #ff2bd6; --accent-fg: #050509; --bar: #1a1830; --loop: rgba(255,43,214,.20); --playhead: #b26bff;
     --s1: #00aed2; --s2: #c0148f; --s3: #9b5cff; --s4: #c99400; --s5: #ff4f6a; --s6: #00b874; --s7: #ff7a1a; --s8: #5c8cff;
     --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   }
@@ -38,11 +38,11 @@
                font-weight: 700; letter-spacing: .08em; box-shadow: 0 0 16px rgba(0,240,255,.35); }
   button.cta:hover { color: var(--accent-fg); border-color: transparent; box-shadow: 0 0 22px rgba(255,43,214,.55); }
   button.cta:disabled { opacity: .5; cursor: progress; }
-  /* Side padding 46px = 18px icon + 18px inset + 10px gap: the centred text never runs under the icon. */
-  #drop { position: relative; border: 1px dashed var(--line); border-radius: 10px; padding: 18px 46px; text-align: center; font-family: var(--mono);
+  #drop { position: relative; border: 1px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; font-family: var(--mono);
           font-size: 13px; color: var(--muted); cursor: pointer; background: rgba(18,18,31,.7); transition: border-color .15s, box-shadow .15s; }
   #drop:hover, #drop.over { border-color: var(--neon); color: var(--fg); box-shadow: 0 0 0 1px var(--neon), 0 0 18px rgba(0,240,255,.25); }
-  #drop svg { position: absolute; right: 18px; top: 50%; width: 18px; height: 18px; margin-top: -9px; pointer-events: none; }
+  /* Inline after the text so the pair centres together; -4px drops the 18px icon's centre onto the 13px text's x-height centre. */
+  #drop svg { width: 18px; height: 18px; margin-left: 8px; vertical-align: -4px; pointer-events: none; }
   #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px;
              grid-template-columns: minmax(0, 1fr); }   /* minmax(0): a long name ellipsises instead of widening the page */
   #tracks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
@@ -56,18 +56,32 @@
   button.key { padding: 0; border: 0; }
   button.key:hover { color: var(--neon2); box-shadow: 0 0 12px rgba(255,43,214,.45); }
   .key svg { width: 15px; height: 15px; }
-  /* Flush with the row ends. Side padding 21.5px = row border 1 + row padding 14 + half the 28px tile
-     - half the 15px icon, so this trash icon sits in the same column as the row trash icons above.
-     The left side matches so the button is symmetric. */
-  #clearrow { display: flex; justify-content: flex-end; margin: -8px 0 18px; }
-  #clear { width: auto; gap: 8px; display: flex; padding: 0 21.5px; font-size: 12px; letter-spacing: .06em; }
+  /* A row trash icon's centre is 1 (border) + 14 (padding) + 14 (half the 28px tile) = 29px from the row's
+     right edge. ALL's icon centre is margin + 12 (padding) + 7.5 (half the 15px icon), so margin = 9.5px
+     puts it in the same column; the button itself sits 9.5px in from the row ends. */
+  #clearrow { display: flex; justify-content: flex-end; margin: -8px 9.5px 18px 0; }
+  #clear { width: auto; gap: 8px; display: flex; padding: 0 12px; font-size: 12px; letter-spacing: .06em; }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
-  #bar { position: relative; height: 34px; background: var(--bar); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow: hidden; }
+  /* touch-action none: a horizontal finger drag scrubs instead of scrolling the page. The faint 6px
+     tick lines are texture only (alpha .04), kept under the fill and loop band. */
+  #barwrap { position: relative; }
+  #bar { position: relative; height: 34px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 1px, transparent 1px 6px), var(--bar);
+         border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow: hidden; touch-action: none; }
+  /* The playhead; its ::before widens the grab area to ~12px around the 2px line. */
+  #playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--playhead);
+              box-shadow: 0 0 8px var(--playhead); cursor: ew-resize; }
+  #playhead::before { content: ""; position: absolute; top: 0; bottom: 0; left: -5px; right: -5px; }
+  /* Time label above the bar while scrubbing. Lives outside #bar (which clips); JS clamps its left so it
+     stays inside the bar's width, so it can't add horizontal scroll. */
+  #barlabel { position: absolute; bottom: calc(100% + 6px); left: 0; transform: translateX(-50%); pointer-events: none; opacity: 0;
+              transition: opacity .25s; background: rgba(7,7,13,.95); border: 1px solid var(--neon); border-radius: 8px;
+              padding: 3px 8px; font: 12px var(--mono); box-shadow: 0 0 16px rgba(0,240,255,.3); white-space: nowrap; }
+  #barlabel.on { opacity: 1; transition: none; }
   #loopband { position: absolute; top: 0; bottom: 0; background: var(--loop); box-shadow: inset 0 0 0 1px rgba(255,43,214,.6); display: none; }
   #fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0;
-          background: linear-gradient(90deg, rgba(0,240,255,.15), rgba(0,240,255,.45)); box-shadow: 2px 0 10px rgba(0,240,255,.7); }
+          background: linear-gradient(90deg, rgba(0,240,255,.15), rgba(0,240,255,.45)); }
   #time { display: flex; justify-content: space-between; color: var(--muted); font: 12px var(--mono); margin: 6px 0 14px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   button { font: 13px var(--mono); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
@@ -131,7 +145,7 @@
   <ul id="tracks"></ul>
   <div id="clearrow" hidden><button id="clear" class="key" title="Remove every track"></button></div>
 
-  <div id="bar"><div id="loopband"></div><div id="fill"></div></div>
+  <div id="barwrap"><div id="bar"><div id="loopband"></div><div id="fill"></div><div id="playhead"></div></div><div id="barlabel"></div></div>
   <div id="time"><span id="cur">0:00.0</span><span id="dur">0:00.0</span></div>
 
   <div class="row">
@@ -160,12 +174,13 @@
     <tr><td><kbd>Tab</kbd></td><td>next track</td></tr>
     <tr><td><kbd>Space</kbd></td><td>play / pause</td></tr>
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>seek 5 s (<kbd>Shift</kbd> for 30 s)</td></tr>
+    <tr><td><kbd>M</kbd></td><td>toggle loudness match</td></tr>
   </table>
   <table>
     <tr><td><kbd>L</kbd></td><td>loop on / off (the whole track when no markers are set)</td></tr>
-    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead and turn looping on; <kbd>\</kbd> clears the markers</td></tr>
+    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead and turn looping on</td></tr>
+    <tr><td><kbd>\</kbd></td><td>clear the loop markers</td></tr>
     <tr><td><kbd>S</kbd></td><td>spectrum view: live / average / difference</td></tr>
-    <tr><td><kbd>M</kbd></td><td>toggle loudness match</td></tr>
     <tr><td><kbd>B</kbd> / <kbd>R</kbd></td><td>blind shuffle / reveal</td></tr>
   </table>
   </div>
@@ -534,12 +549,15 @@ $('spec').addEventListener('mouseleave', () => { hoverPx = null; $('tip').style.
 window.addEventListener('resize', () => { specDirty = true; });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
 
+let dragT = null, labelTimer = 0;   // dragT: preview time while the pointer is down on the bar, else null
 function tick() {
   if (tracks.length) {
-    let p = position(); const d = duration();
+    const d = duration();
     // A looping playhead wraps before d, so this only fires with looping off.
-    if (playing && p >= d) { stopSources(); playing = false; startOffset = d; render(); }
-    $('fill').style.width = `${Math.min(p / d, 1) * 100}%`;
+    if (playing && position() >= d) { stopSources(); playing = false; startOffset = d; render(); }
+    // While dragging the bar, show the drag position; the seek happens once on release.
+    const p = dragT ?? position(), pct = `${Math.min(p / d, 1) * 100}%`;
+    $('fill').style.width = pct; $('playhead').style.left = pct;
     $('cur').textContent = fmt(Math.min(p, d)); $('dur').textContent = fmt(d);
     // Live data only while playing (a pause freezes the last frame), and only when the Live view
     // shows it. ~30 fps is smooth enough for a spectrum and halves the main-thread work.
@@ -598,7 +616,28 @@ $('blind').onclick = () => toggleBlind();
 $('loop').onclick = () => editLoop(() => { loopOn = !loopOn; });
 $('clear').innerHTML = `ALL${TRASH}`; $('clear').onclick = clearTracks;
 $('example').onclick = loadExample;
-$('bar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * duration()); };
+// Scrub with pointer events (mouse, touch, pen). Only the release seeks: every seek restarts all the
+// sources, so seeking on each move would sound choppy.
+const barT = e => { const r = $('bar').getBoundingClientRect(); return Math.min(Math.max(0, (e.clientX - r.left) / r.width), 1) * duration(); };
+function barDrag(e) {
+  dragT = barT(e);
+  const wr = $('barwrap').getBoundingClientRect(), lb = $('barlabel');
+  lb.textContent = fmt(dragT);   // set before measuring: the width depends on the text
+  const half = lb.offsetWidth / 2;
+  lb.style.left = `${Math.min(Math.max(e.clientX - wr.left, half), wr.width - half)}px`;
+}
+const barEnd = () => {
+  if (dragT === null) return;
+  seek(dragT); dragT = null;
+  clearTimeout(labelTimer); labelTimer = setTimeout(() => $('barlabel').classList.remove('on'), 700);
+};
+$('bar').onpointerdown = e => {
+  if (!tracks.length || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.currentTarget.setPointerCapture(e.pointerId); clearTimeout(labelTimer);
+  $('barlabel').classList.add('on'); barDrag(e);
+};
+$('bar').onpointermove = e => { if (dragT !== null) barDrag(e); };
+$('bar').onpointerup = $('bar').onpointercancel = barEnd;
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
 
 function toggleBlind(force) {
