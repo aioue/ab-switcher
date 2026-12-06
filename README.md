@@ -38,8 +38,23 @@ unaffected.
 | `M` | Loudness match on or off |
 | `B` / `R` | Blind mode / reveal (`R` again or `Esc` closes it) |
 
+Holding `,` or `.` while playing moves a preview and seeks once when you let go,
+so the sound doesn't stutter on every repeat.
+
 ## What it does
 
+- **Rename and reorder.** Double-click a track's name to rename it (Enter or
+  click away saves, `Esc` cancels). Drag a row, or the dots at its left, to
+  reorder: the top track is key 1 and what *Difference* compares against, and
+  playback carries on. Both are off in blind mode.
+- **Loop edges.** Once the loop band shows on the seek bar, drag its left or
+  right edge to move that marker. The loop updates when you let go.
+- **Waveform.** The seek bar draws the selected track's waveform behind the
+  playhead. In blind mode it draws every track overlaid, so it doesn't give
+  away which one is playing.
+- **Touch buttons.** On a phone or tablet, a row under the controls has
+  −0.5 −0.1 +0.1 +0.5 s seeks and loop start, end and clear, for the keys
+  you don't have.
 - **Sample-locked playback.** Every track starts on the same Web Audio clock.
   Switching is a 5 ms gain crossfade, so there is no gap and no click.
 - **Loudness match** (off by default). Measures each track's integrated

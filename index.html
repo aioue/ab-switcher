@@ -11,7 +11,7 @@
   :root {
     color-scheme: dark;
     --bg: #07070d; --fg: #e9e6ff; --muted: #8b88b4; --card: #12121f; --line: #2b2946; --grid: #1d1b33;
-    --neon: #00f0ff; --neon2: #ff2bd6; --accent-fg: #050509; --bar: #1a1830; --loop: rgba(255,43,214,.20); --playhead: #b26bff;
+    --neon: #00f0ff; --neon2: #ff2bd6; --accent-fg: #050509; --bar: #1a1830; --wave: rgba(233,230,255,.2); --loop: rgba(255,43,214,.20); --playhead: #b26bff;
     --s1: #00aed2; --s2: #c0148f; --s3: #9b5cff; --s4: #c99400; --s5: #ff4f6a; --s6: #00b874; --s7: #ff7a1a; --s8: #5c8cff;
     --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   }
@@ -50,10 +50,11 @@
   #drop:hover, #drop.over { border-color: var(--neon); color: var(--fg); box-shadow: 0 0 0 1px var(--neon), 0 0 18px rgba(0,240,255,.25); }
   /* Inline after the text so the pair centres together; -4px drops the 18px icon's centre onto the 13px text's x-height centre. */
   #drop svg { width: 18px; height: 18px; margin-left: 8px; vertical-align: -4px; pointer-events: none; }
-  #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px;
+  #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px; position: relative;
              grid-template-columns: minmax(0, 1fr); }   /* minmax(0): a long name ellipsises instead of widening the page */
   #tracks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
-               background: rgba(18,18,31,.85); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+               background: rgba(18,18,31,.85); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, box-shadow .12s;
+               user-select: none; -webkit-user-select: none; }   /* a double-click renames, so it must not select the word; a drag must not select text */
   #tracks li:hover { border-color: #3d3a66; }
   #tracks li.on { border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon) inset, 0 0 16px rgba(0,240,255,.28); }
   .key { flex: none; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center;
@@ -70,6 +71,19 @@
   #clear { width: auto; gap: 8px; display: flex; padding: 0 12px; font-size: 12px; letter-spacing: .06em; }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Rename input: takes the name's place and font; negative margin keeps the row height unchanged. */
+  input.rename { font: inherit; color: var(--fg); background: var(--bar); border: 1px solid var(--neon); border-radius: 6px;
+                 padding: 0 6px; margin: -3px 0; outline: 0; user-select: text; -webkit-user-select: text; }
+  /* Drag handle for reordering. touch-action none: on touch only the handle drags (a finger on the row scrolls the page). */
+  .grip { flex: none; width: 14px; height: 28px; margin: 0 -6px 0 -4px; display: grid; place-items: center; color: var(--muted);
+          opacity: .6; cursor: grab; touch-action: none; }
+  .grip:hover { opacity: 1; color: var(--neon); }
+  .grip svg { width: 10px; height: 16px; pointer-events: none; }
+  #tracks li.drag { opacity: .45; }
+  #tracks.reorder, #tracks.reorder * { cursor: grabbing !important; }
+  /* Drop indicator: a glowing line in the 8px gap between rows (JS sets top). */
+  #dropline { position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--neon2);
+              box-shadow: 0 0 8px var(--neon2); pointer-events: none; }
   .meta { position: relative; color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
   /* LUFS explanation, shown 100 ms after hover (a title= tooltip waits far longer). visibility+opacity
      because display can't take a delay; no delay on hide. Right-aligned to the meta text, which sits near
@@ -81,14 +95,23 @@
              font: 12px/1.5 var(--mono); color: var(--fg); box-shadow: 0 0 16px rgba(0,240,255,.3); pointer-events: none; }
   .metatip:empty { display: none; }
   .meta:hover .metatip { visibility: visible; opacity: 1; transition: opacity .12s 100ms, visibility 0s 100ms; }
-  /* touch-action none: a horizontal finger drag scrubs instead of scrolling the page. The faint 6px
-     tick lines are texture only (alpha .04), kept under the fill and loop band. */
+  /* touch-action none: a horizontal finger drag scrubs instead of scrolling the page. #wave is the active
+     track's waveform, behind the fill and loop band (it never takes the pointer). */
   #barwrap { position: relative; }
-  #bar { position: relative; height: 34px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 1px, transparent 1px 6px), var(--bar);
+  #bar { position: relative; height: 34px; background: var(--bar);
          border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow: hidden; touch-action: none; }
   /* The playhead; its ::before widens the grab area to ~12px around the 2px line. */
   #playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--playhead);
               box-shadow: 0 0 8px var(--playhead); cursor: ew-resize; }
+  #wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* Loop-edge handles: 10px hit zones (22px on touch, where fingers are fat) that reach inward from the
+     band's edge, never outward: #bar clips overflow, so a centred handle at 0% or 100% (the whole-track
+     loop) would lose half its area, including the line you aim at. The 2px highlight sits on the edge itself. */
+  .edge { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; display: none; touch-action: none; --edge: rgba(255,43,214,.85); }
+  #edgeR { margin-left: -10px; }
+  #edgeL:hover, #edgeL.drag { background: linear-gradient(90deg, var(--edge) 2px, transparent 2px); }
+  #edgeR:hover, #edgeR.drag { background: linear-gradient(270deg, var(--edge) 2px, transparent 2px); }
+  @media (pointer: coarse) { .edge { width: 22px; } #edgeR { margin-left: -22px; } }
   #playhead::before { content: ""; position: absolute; top: 0; bottom: 0; left: -5px; right: -5px; }
   /* Time label above the bar while scrubbing. Lives outside #bar (which clips); JS clamps its left so it
      stays inside the bar's width, so it can't add horizontal scroll. */
@@ -105,6 +128,11 @@
            background: var(--card); color: var(--fg); cursor: pointer; transition: border-color .12s, box-shadow .12s, color .12s; }
   button:hover { border-color: var(--neon2); color: #fff; box-shadow: 0 0 12px rgba(255,43,214,.3); }
   button.active { background: transparent; color: var(--neon); border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon) inset, 0 0 14px rgba(0,240,255,.35); }
+  /* Touch-only seek and loop buttons (the keyboard shortcuts' twins). display lives here, not on the element,
+     so a fine pointer never sees the row; JS adds [hidden] while no tracks are loaded. */
+  #touch { display: none; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  @media (pointer: coarse) { #touch { display: flex; } }
+  #touch button { padding: 10px 11px; min-width: 44px; }   /* ~44px is the usual minimum touch target */
   #status { color: var(--muted); margin-left: auto; font: 12px var(--mono); }
   .panel { margin-top: 18px; background: rgba(18,18,31,.9); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px;
            box-shadow: 0 0 0 1px rgba(255,43,214,.06), 0 10px 40px rgba(0,0,0,.45); }
@@ -169,7 +197,7 @@
   <ul id="tracks"></ul>
   <div id="clearrow" hidden><button id="clear" class="key" title="Remove every track"></button></div>
 
-  <div id="barwrap"><div id="bar"><div id="loopband"></div><div id="fill"></div><div id="playhead"></div></div><div id="barlabel"></div></div>
+  <div id="barwrap"><div id="bar"><canvas id="wave"></canvas><div id="loopband"></div><div id="fill"></div><div id="playhead"></div><div class="edge" id="edgeL"></div><div class="edge" id="edgeR"></div></div><div id="barlabel"></div></div>
   <div id="time"><span id="cur">0:00.0</span><span id="dur">0:00.0</span></div>
 
   <div class="row">
@@ -179,6 +207,10 @@
     <button id="blind" title="Shuffle which key plays which track and hide names">Blind: off</button>
     <span id="status">No tracks loaded</span>
     <button id="share" hidden title="Download one HTML file with these tracks inside, to send to someone">Share</button>
+  </div>
+  <div id="touch" hidden>
+    <button data-seek="-0.5">−0.5</button><button data-seek="-0.1">−0.1</button><button data-seek="0.1">+0.1</button><button data-seek="0.5">+0.5</button>
+    <button data-act="in" title="Set loop start at the playhead">Start [</button><button data-act="out" title="Set loop end at the playhead">End ]</button><button data-act="clear" title="Clear the loop markers">Clear \</button>
   </div>
 
   <section class="panel" id="reveal" aria-label="Blind mapping" hidden>
@@ -247,6 +279,8 @@ let active = 0, matchOn = false, blind = false, order = [];   // order[key index
 // track's start (loopA) or end (loopB), so looping with no markers repeats the whole track.
 let loopA = null, loopB = null, loopOn = false, view = 'live';
 const loopRange = () => [loopA ?? 0, loopB ?? duration()];
+const GRIP = '<span class="grip" title="Drag to reorder"><svg viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">' +
+  [2, 8, 14].map(y => `<circle cx="2" cy="${y}" r="1.5"/><circle cx="8" cy="${y}" r="1.5"/>`).join('') + '</svg></span>';
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M6 6l12 12M18 6L6 18"/></svg>';
 const RAMP = 0.005;         // 5 ms crossfade: short enough to feel instant, long enough to avoid clicks
@@ -412,6 +446,10 @@ function retime() {
 }
 // Every loop control goes through here so playing sources pick up the change.
 function editLoop(change) { change(position()); retime(); render(); }
+// The [ ] \ keys and the touch buttons share these.
+const loopIn = () => editLoop(p => { loopA = p; if (loopB !== null && loopB <= loopA) loopB = null; loopOn = true; });
+const loopOut = () => editLoop(p => { if (loopA === null) loopA = 0; if (p > loopA) loopB = p; loopOn = true; });
+const loopClear = () => editLoop(() => { loopA = loopB = null; });
 let toggling = false;   // guards re-entry while ctx.resume() is pending, so one keypress toggles once
 async function togglePlay() {
   if (!tracks.length || toggling) return;
@@ -480,7 +518,7 @@ let colors = [], inks = {};
 function readTheme() {
   const css = getComputedStyle(document.documentElement);
   colors = tracks.map(t => css.getPropertyValue(`--s${(t.slot % 8) + 1}`).trim());
-  for (const n of ['--grid', '--muted', '--neon2']) inks[n] = css.getPropertyValue(n).trim();
+  for (const n of ['--grid', '--muted', '--neon2', '--wave']) inks[n] = css.getPropertyValue(n).trim();
 }
 const color = i => colors[i] || '#888';
 
@@ -491,7 +529,8 @@ function render() {
     const t = tracks[ti], li = document.createElement('li');
     if (ti === active) li.className = 'on';
     const g = matchDb(ti);
-    li.innerHTML = `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"><span class="mt"></span><span class="metatip"></span></span>` +
+    const grip = !blind && tracks.length > 1;   // reorder and rename are off in blind mode: names and colours are hidden there
+    li.innerHTML = (grip ? GRIP : '') + `<span class="key">${k + 1}</span><span class="sw"></span><span class="name"></span><span class="meta"><span class="mt"></span><span class="metatip"></span></span>` +
       `<button class="key del">${CROSS}</button>`;
     li.querySelector('.sw').style.background = blind ? 'transparent' : color(ti);
     li.querySelector('.name').textContent = blind ? `Track ${k + 1}` : t.name;
@@ -503,7 +542,7 @@ function render() {
     const del = li.querySelector('.del');
     del.title = `Remove ${blind ? `track ${k + 1}` : t.name}`; del.setAttribute("aria-label", del.title);
     del.onclick = e => { e.stopPropagation(); removeTrack(ti); };   // don't also select the row
-    li.onclick = () => selectKey(k);
+    li.onclick = () => { if (ti !== active) selectKey(k); };   // re-rendering on a click of the active row would swallow a double-click's second click
     list.appendChild(li);
   });
   $('share').hidden = !tracks.length; renderReveal();
@@ -513,11 +552,7 @@ function render() {
   $('blind').textContent = `Blind: ${blind ? 'on' : 'off'}`; $('blind').classList.toggle('active', blind);
   $('loop').textContent = `Loop: ${loopOn ? 'on' : 'off'}`; $('loop').classList.toggle('active', loopOn);
   // The band shows the looped range while looping; markers set while looping is off stay visible, dimmed.
-  const lb = $('loopband'), d = tracks.length ? duration() : 1, [lo, hi] = tracks.length ? loopRange() : [0, 0];
-  if (tracks.length && (loopOn || (loopA !== null && loopB !== null))) {
-    lb.style.display = 'block'; lb.style.opacity = loopOn ? 1 : 0.35;
-    lb.style.left = `${lo / d * 100}%`; lb.style.width = `${(hi - lo) / d * 100}%`;
-  } else lb.style.display = 'none';
+  drawBand(); drawWave(); $('touch').hidden = !tracks.length;
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   // Legend: names stay in text ink; the swatch carries identity (light-mode slots 2-3 are < 3:1).
   const shown = view === 'diff' ? tracks.map((_, i) => i).slice(1) : tracks.map((_, i) => i);
@@ -539,6 +574,55 @@ function render() {
   specDirty = true;
   saveState();
 }
+// The band shows the looped range while looping; markers set while looping is off stay visible, dimmed.
+// A loop-edge drag in progress (edgeD) previews its time here before it is committed.
+function drawBand() {
+  const lb = $('loopband'), es = [$('edgeL'), $('edgeR')];
+  if (tracks.length && (loopOn || (loopA !== null && loopB !== null))) {
+    const d = duration(); let [lo, hi] = loopRange();
+    if (edgeD) { if (edgeD.which === 'a') lo = edgeD.t; else hi = edgeD.t; }
+    lb.style.display = 'block'; lb.style.opacity = loopOn ? 1 : 0.35;
+    lb.style.left = `${lo / d * 100}%`; lb.style.width = `${(hi - lo) / d * 100}%`;
+    es[0].style.left = `${lo / d * 100}%`; es[1].style.left = `${hi / d * 100}%`;
+    es.forEach(e => e.style.display = 'block');
+  } else { lb.style.display = 'none'; es.forEach(e => e.style.display = 'none'); }
+}
+
+// --- Waveform behind the seek bar: min/max per device-pixel column over the shortest track's duration, so
+// every track lines up with the bar. Cached per track by width and duration (a resize or a removal that
+// changes the duration recomputes it; a selection change or reorder does not).
+function peaks(t, w, d) {
+  const key = `${w}|${d}`; if (t.pk?.key === key) return t.pk;
+  const mn = new Float32Array(w), mx = new Float32Array(w), x = t.buffer, per = d * x.sampleRate / w;
+  // Sample at most ~2048 points per column: a 5-minute stereo track would otherwise be ~29M reads per redraw
+  // at a new width, and past ~2000 samples a pixel the picture no longer changes.
+  const step = Math.max(1, Math.floor(per / 2048));
+  for (let ch = 0; ch < x.numberOfChannels; ch++) {
+    const s = x.getChannelData(ch);
+    for (let c = 0; c < w; c++) {
+      let lo = mn[c], hi = mx[c];
+      for (let i = Math.floor(c * per), e = Math.min(s.length, Math.floor((c + 1) * per)); i < e; i += step) { const v = s[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      mn[c] = lo; mx[c] = hi;
+    }
+  }
+  return t.pk = { key, mn, mx };
+}
+function drawWave() {
+  const cv = $('wave'), bar = $('bar'), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(bar.clientWidth * dpr), h = Math.round(bar.clientHeight * dpr);   // 0 while the bar is hidden
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+  if (!tracks.length || !w) return;
+  // Blind: the union of every track, so the picture is the same whichever one is selected.
+  const P = (blind ? tracks : [tracks[active]]).map(t => peaks(t, w, duration())), mid = h / 2;
+  g.fillStyle = inks['--wave'];
+  for (let c = 0; c < w; c++) {
+    let lo = 0, hi = 0; for (const p of P) { if (p.mn[c] < lo) lo = p.mn[c]; if (p.mx[c] > hi) hi = p.mx[c]; }
+    g.fillRect(c, mid - hi * mid, 1, Math.max(1, (hi - lo) * mid));
+  }
+}
+new ResizeObserver(drawWave).observe($('bar'));   // window resize, layout shifts and the bar un-hiding
+
 // The R panel only maps keys to names; blind state and the (hidden) spectrum are untouched.
 let revealOn = false;
 function renderReveal() {
@@ -652,13 +736,18 @@ window.addEventListener('resize', () => { specDirty = true; });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
 
 let dragT = null, labelTimer = 0;   // dragT: preview time while the pointer is down on the bar, else null
+// nudge: seconds of fine seek (, .) held but not yet applied while playing. Each seek restarts every source
+// (a short gap), so a held key only moves the preview and one seek happens on release.
+let nudge = 0;
+let edgeD = null;                   // loop-edge drag: {which: 'a'|'b', t: preview time, start, el}, else null
+const clampT = t => Math.min(Math.max(0, t), duration());
 function tick() {
   if (tracks.length) {
     const d = duration();
     // A looping playhead wraps before d, so this only fires with looping off.
     if (playing && position() >= d) { stopSources(); playing = false; startOffset = d; render(); }
     // While dragging the bar, show the drag position; the seek happens once on release.
-    const p = dragT ?? position(), pct = `${Math.min(p / d, 1) * 100}%`;
+    const p = dragT ?? (nudge ? clampT(position() + nudge) : position()), pct = `${Math.min(p / d, 1) * 100}%`;
     $('fill').style.width = pct; $('playhead').style.left = pct;
     $('cur').textContent = fmt(Math.min(p, d)); $('dur').textContent = fmt(d);
     // Live data only while playing (a pause freezes the last frame), and only when the Live view
@@ -733,12 +822,14 @@ function showLabel(e, t) {
 }
 const barDrag = e => { dragT = barT(e); showLabel(e, dragT); };
 const overBar = e => { const r = $('bar').getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
-function barEnd(e) {
-  if (dragT === null) return;
-  seek(dragT); dragT = null;
-  // Mouse still over the bar: keep tracking the hover. Otherwise (or touch) fade out after a moment.
+// Mouse still over the bar: keep tracking the hover. Otherwise (or touch) fade the label out after a moment.
+function fadeLabel(e) {
   if (e.pointerType === 'mouse' && overBar(e)) return;
   labelTimer = setTimeout(() => $('barlabel').classList.remove('on'), 700);
+}
+function barEnd(e) {
+  if (dragT === null) return;
+  seek(dragT); dragT = null; fadeLabel(e);
 }
 $('bar').onpointerdown = e => {
   if (!tracks.length || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -749,9 +840,109 @@ $('bar').onpointermove = e => {
   if (dragT !== null) barDrag(e);
   else if (tracks.length && e.pointerType === 'mouse') showLabel(e, barT(e));
 };
-$('bar').onpointerleave = () => { if (dragT === null) { clearTimeout(labelTimer); $('barlabel').classList.remove('on'); } };
+$('bar').onpointerleave = () => { if (dragT === null && !edgeD) { clearTimeout(labelTimer); $('barlabel').classList.remove('on'); } };
 $('bar').onpointerup = $('bar').onpointercancel = barEnd;
+// Loop edges. They sit above the bar's own handlers, so stopPropagation keeps a press on an edge from also
+// starting the playhead drag. Pointer capture routes the moves to the edge even off the bar. The preview
+// only redraws the band and label; the one commit on release goes through editLoop, which re-times the
+// playing sources without a restart.
+for (const [id, which] of [['edgeL', 'a'], ['edgeR', 'b']]) {
+  const el = $(id);
+  el.onpointerdown = e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.stopPropagation(); el.setPointerCapture(e.pointerId);
+    const t = loopRange()[which === 'a' ? 0 : 1]; edgeD = { which, t, start: t, el }; el.classList.add('drag');
+  };
+  el.onpointermove = e => {
+    if (!edgeD || edgeD.el !== el) return;
+    e.stopPropagation();
+    const [lo, hi] = loopRange(), d = duration(), t = barT(e);
+    // 0.05 s minimum so the loop can't collapse to nothing; both ends stay inside the track.
+    edgeD.t = which === 'a' ? Math.min(Math.max(0, t), hi - 0.05) : Math.max(Math.min(d, t), lo + 0.05);
+    drawBand(); showLabel(e, edgeD.t);
+  };
+  el.onpointerup = el.onpointercancel = e => {
+    if (!edgeD || edgeD.el !== el) return;
+    e.stopPropagation(); const { t, start } = edgeD; edgeD = null; el.classList.remove('drag');
+    // An unmoved press changes nothing (and must not turn an implicit marker into an explicit one).
+    if (e.type === 'pointerup' && t !== start) editLoop(() => { if (which === 'a') loopA = t; else loopB = t; }); else drawBand();
+    fadeLabel(e);
+  };
+}
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+
+// --- Rename: double-click a name. Delegated on the list, which render() rebuilds on every change.
+function renameTrack(ti, el) {
+  if (blind) return;   // the names are hidden there
+  const t = tracks[ti], inp = document.createElement('input');
+  inp.className = 'name rename'; inp.value = t.name; inp.spellcheck = false; inp.setAttribute('aria-label', 'Track name');
+  let done = false;   // render() removes the input, which blurs it: commit or cancel only once
+  const end = ok => {
+    if (done) return; done = true;
+    const v = inp.value.trim();
+    if (ok && v && v !== t.name) { t.name = v; saveSession(); }   // empty or unchanged: revert
+    render();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); e.stopPropagation(); };
+  inp.onblur = () => end(true);
+  inp.onclick = e => e.stopPropagation();   // don't select the row (which re-renders and drops the input)
+  el.replaceWith(inp); inp.focus(); inp.select();
+}
+$('tracks').ondblclick = e => {
+  const n = e.target.closest('.name'), li = n?.closest('li');
+  if (n && li && !n.matches('input')) renameTrack(order[[...li.parentNode.children].indexOf(li)], n);
+};
+
+// --- Reorder: drag a row (mouse, pen) or its grip (touch: a finger on the row scrolls the page). A 5 px
+// movement threshold keeps a plain click selecting and a double-click renaming. Only the release reorders.
+const list = $('tracks'), listRows = () => [...list.querySelectorAll(':scope > li')];
+let rd = null, justDragged = false;   // rd: {id, from, y0, on, slot}; justDragged swallows the click a drag release fires
+function reorder(from, to) {
+  const n = tracks.length, perm = [...Array(n).keys()], inv = [];   // perm[new index] = old index
+  perm.splice(to, 0, perm.splice(from, 1)[0]); perm.forEach((o, i) => inv[o] = i);
+  const re = a => perm.map(i => a[i]), nt = re(tracks);
+  tracks.splice(0, n, ...nt); liveData = re(liveData); dbBuf = re(dbBuf);
+  if (sources.length === n) sources = re(sources);   // empty while paused
+  // Blind is off here, so key k is track k again.
+  active = inv[active]; order = blind ? order.map(i => inv[i]) : tracks.map((_, i) => i);
+  applyGains(); saveSession();   // the audio graph hangs off each track object, so nothing restarts
+}
+list.onpointerdown = e => {
+  if (blind || tracks.length < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const li = e.target.closest('li'); if (!li || e.target.closest('.del, input')) return;
+  if (e.pointerType === 'touch' && !e.target.closest('.grip')) return;
+  rd = { id: e.pointerId, from: listRows().indexOf(li), y0: e.clientY, on: false, slot: 0 };
+};
+list.onpointermove = e => {
+  if (!rd || e.pointerId !== rd.id) return;
+  const rows = listRows();
+  if (!rd.on) {
+    if (Math.abs(e.clientY - rd.y0) < 5) return;
+    // Capture only now: capturing on press would retarget the click that a plain press fires.
+    rd.on = true; list.setPointerCapture(e.pointerId); list.classList.add('reorder'); rows[rd.from].classList.add('drag');
+    const dl = document.createElement('div'); dl.id = 'dropline'; list.appendChild(dl);
+  }
+  const s = rows.findIndex(li => { const b = li.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  rd.slot = s < 0 ? rows.length : s;   // insert before row `slot`
+  // The rows are 8px apart: centre the 2px line in that gap (or just under the last row).
+  $('dropline').style.top = `${rd.slot < rows.length ? rows[rd.slot].offsetTop - 5 : rows.at(-1).offsetTop + rows.at(-1).offsetHeight + 3}px`;
+};
+list.onpointerup = list.onpointercancel = e => {
+  if (!rd || e.pointerId !== rd.id) return;
+  const d = rd; rd = null; if (!d.on) return;
+  list.classList.remove('reorder'); $('dropline')?.remove(); listRows()[d.from]?.classList.remove('drag');
+  justDragged = true; setTimeout(() => justDragged = false);
+  const to = d.slot > d.from ? d.slot - 1 : d.slot;
+  if (e.type === 'pointerup' && to !== d.from) reorder(d.from, to);
+};
+list.addEventListener('click', e => { if (justDragged) e.stopPropagation(); }, true);
+
+// --- Touch buttons: the same code as the keys. A fine seek here restarts the sources at once, which is fine for a tap.
+$('touch').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.seek) seek(position() + +b.dataset.seek);
+  else ({ in: loopIn, out: loopOut, clear: loopClear })[b.dataset.act]();
+};
 
 function toggleBlind(force) {
   blind = force ?? !blind;
@@ -764,7 +955,12 @@ function toggleBlind(force) {
 // buttons out of focus and swallow Space keyup so shortcuts behave the same wherever focus is.
 document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
 document.addEventListener("keyup", e => { if (e.key === " ") e.preventDefault(); });
+// Apply the held fine seek once. Also on blur: a key released outside the page never sends its keyup.
+const flushNudge = () => { if (!nudge) return; const t = clampT(position() + nudge); nudge = 0; seek(t); };
+document.addEventListener('keyup', e => { if (e.code === 'Comma' || e.code === 'Period') flushNudge(); });
+addEventListener('blur', flushNudge);
 document.addEventListener('keydown', e => {
+  if (e.target.matches?.('input, textarea') || e.target.isContentEditable) return;   // typing (track rename) must not trigger shortcuts
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k >= '1' && k <= '9') { selectKey(+k - 1); }
@@ -773,11 +969,14 @@ document.addEventListener('keydown', e => {
   else if (k === 'ArrowRight') { seek(position() + (e.shiftKey ? 30 : 5)); }
   else if (k === 'ArrowLeft') { seek(position() - (e.shiftKey ? 30 : 5)); }
   // Fine seek on e.code: Shift turns , . into < > in e.key. No e.repeat check, so holding the key repeats.
-  else if (e.code === 'Comma') { seek(position() - (e.shiftKey ? 0.5 : 0.1)); }
-  else if (e.code === 'Period') { seek(position() + (e.shiftKey ? 0.5 : 0.1)); }
-  else if (k === '[') { editLoop(p => { loopA = p; if (loopB !== null && loopB <= loopA) loopB = null; loopOn = true; }); }
-  else if (k === ']') { editLoop(p => { if (loopA === null) loopA = 0; if (p > loopA) loopB = p; loopOn = true; }); }
-  else if (k === '\\') { editLoop(() => { loopA = loopB = null; }); }
+  // While playing it only grows the pending nudge (applied on keyup); paused, a seek is cheap and immediate.
+  else if (e.code === 'Comma' || e.code === 'Period') {
+    const dt = (e.code === 'Comma' ? -1 : 1) * (e.shiftKey ? 0.5 : 0.1);
+    if (playing) nudge += dt; else seek(position() + dt);
+  }
+  else if (k === '[') { loopIn(); }
+  else if (k === ']') { loopOut(); }
+  else if (k === '\\') { loopClear(); }
   else if (k === 'l' || k === 'L') { editLoop(() => { loopOn = !loopOn; }); }
   else if (k === 's' || k === 'S') { const v = ['live', 'avg', 'diff']; view = v[(v.indexOf(view) + 1) % 3]; render(); }
   else if (k === 'm' || k === 'M') { matchOn = !matchOn; applyGains(); }
