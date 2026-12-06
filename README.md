@@ -1,13 +1,14 @@
 # A/B switcher
 
-Compare up to nine versions of a track in the browser. All tracks play in
-sync, and a keypress switches which one you hear without losing your place.
-A spectrum panel shows how they differ.
+Compare up to nine versions of an audio track in the browser, e.g. track EQ,
+noise cancellation algorithms or microphone quality. All tracks play in sync,
+and a keypress switches which one you hear without losing your place. A
+spectrum panel shows how they differ. Try it at https://aioue.net/ab-switcher/.
 
 It is one HTML file with no build step and no dependencies. Audio is decoded
 in the page and never leaves your computer.
 
-![Two tracks loaded, with the average spectrum of each overlaid](docs/screenshot.png)
+![The example loaded: a song and its fat bass edit, with the average spectrum of each overlaid](docs/screenshot.png)
 
 ## Use it
 

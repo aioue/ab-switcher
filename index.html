@@ -137,7 +137,7 @@
     <button id="example" class="cta" title="Load two 10 s versions of one track">LOAD EXAMPLE</button>
   </div>
   <p class="sub">Compare versions of an audio track, e.g. compare track EQ, noise cancellation algorithms, microphone quality, etc.</p>
-  <p class="sub">All tracks play in sync, and a keypress switches which one you hear without losing your place. A spectrum panel shows how they differ.</p>
+  <p class="sub">All tracks play in sync, and a keypress switches which one you hear without losing your place.</p>
 
   <div id="drop" tabindex="0">Drop audio files here, or click to choose (WAV, M4A, MP3, FLAC)<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></div>
   <input id="file" type="file" accept="audio/*,.wav,.m4a,.mp3,.flac,.aif,.aiff" multiple hidden>
@@ -150,9 +150,9 @@
 
   <div class="row">
     <button id="play">Play</button>
+    <button id="loop" title="Loop between the [ ] markers, or the whole track without them">Loop: off</button>
     <button id="match" title="Gain each track to the quietest one's loudness">Loudness match: off</button>
     <button id="blind" title="Shuffle which key plays which track and hide names">Blind: off</button>
-    <button id="loop" title="Loop between the [ ] markers, or the whole track without them">Loop: off</button>
     <span id="status">No tracks loaded</span>
   </div>
 
@@ -619,24 +619,33 @@ $('example').onclick = loadExample;
 // Scrub with pointer events (mouse, touch, pen). Only the release seeks: every seek restarts all the
 // sources, so seeking on each move would sound choppy.
 const barT = e => { const r = $('bar').getBoundingClientRect(); return Math.min(Math.max(0, (e.clientX - r.left) / r.width), 1) * duration(); };
-function barDrag(e) {
-  dragT = barT(e);
+// Show the time label at the pointer's x, clamped inside the bar. Shared by drag and hover.
+function showLabel(e, t) {
   const wr = $('barwrap').getBoundingClientRect(), lb = $('barlabel');
-  lb.textContent = fmt(dragT);   // set before measuring: the width depends on the text
+  lb.textContent = fmt(t);   // set before measuring: the width depends on the text
   const half = lb.offsetWidth / 2;
   lb.style.left = `${Math.min(Math.max(e.clientX - wr.left, half), wr.width - half)}px`;
+  clearTimeout(labelTimer); lb.classList.add('on');
 }
-const barEnd = () => {
+const barDrag = e => { dragT = barT(e); showLabel(e, dragT); };
+const overBar = e => { const r = $('bar').getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+function barEnd(e) {
   if (dragT === null) return;
   seek(dragT); dragT = null;
-  clearTimeout(labelTimer); labelTimer = setTimeout(() => $('barlabel').classList.remove('on'), 700);
-};
+  // Mouse still over the bar: keep tracking the hover. Otherwise (or touch) fade out after a moment.
+  if (e.pointerType === 'mouse' && overBar(e)) return;
+  labelTimer = setTimeout(() => $('barlabel').classList.remove('on'), 700);
+}
 $('bar').onpointerdown = e => {
   if (!tracks.length || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  e.currentTarget.setPointerCapture(e.pointerId); clearTimeout(labelTimer);
-  $('barlabel').classList.add('on'); barDrag(e);
+  e.currentTarget.setPointerCapture(e.pointerId); barDrag(e);
 };
-$('bar').onpointermove = e => { if (dragT !== null) barDrag(e); };
+// Hover preview (mouse only): label only, dragT and the playhead stay untouched.
+$('bar').onpointermove = e => {
+  if (dragT !== null) barDrag(e);
+  else if (tracks.length && e.pointerType === 'mouse') showLabel(e, barT(e));
+};
+$('bar').onpointerleave = () => { if (dragT === null) { clearTimeout(labelTimer); $('barlabel').classList.remove('on'); } };
 $('bar').onpointerup = $('bar').onpointercancel = barEnd;
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
 
