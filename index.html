@@ -28,7 +28,9 @@
   h1 { display: inline-block; font: 700 22px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px;
        background: linear-gradient(90deg, var(--neon), var(--neon2)); -webkit-background-clip: text; background-clip: text;
        color: transparent; filter: drop-shadow(0 0 10px rgba(0,240,255,.35)); }
-  .top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
+  /* display:flex/grid on an id rule beats the UA [hidden] rule, so hidden rows would still show. */
+  [hidden] { display: none !important; }
+  .top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 1em; }
   p.sub { color: var(--muted); margin: 0 0 8px; font-family: var(--mono); font-size: 13px; }
   p.sub:last-of-type { margin-bottom: 18px; }
   /* The one filled button on the page: the first thing a visitor without audio files should press. */
@@ -36,10 +38,13 @@
                font-weight: 700; letter-spacing: .08em; box-shadow: 0 0 16px rgba(0,240,255,.35); }
   button.cta:hover { color: var(--accent-fg); border-color: transparent; box-shadow: 0 0 22px rgba(255,43,214,.55); }
   button.cta:disabled { opacity: .5; cursor: progress; }
-  #drop { border: 1px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; font-family: var(--mono);
+  /* Side padding 46px = 18px icon + 18px inset + 10px gap: the centred text never runs under the icon. */
+  #drop { position: relative; border: 1px dashed var(--line); border-radius: 10px; padding: 18px 46px; text-align: center; font-family: var(--mono);
           font-size: 13px; color: var(--muted); cursor: pointer; background: rgba(18,18,31,.7); transition: border-color .15s, box-shadow .15s; }
   #drop:hover, #drop.over { border-color: var(--neon); color: var(--fg); box-shadow: 0 0 0 1px var(--neon), 0 0 18px rgba(0,240,255,.25); }
-  #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px; }
+  #drop svg { position: absolute; right: 18px; top: 50%; width: 18px; height: 18px; margin-top: -9px; pointer-events: none; }
+  #tracks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 8px;
+             grid-template-columns: minmax(0, 1fr); }   /* minmax(0): a long name ellipsises instead of widening the page */
   #tracks li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
                background: rgba(18,18,31,.85); border: 1px solid var(--line); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
   #tracks li:hover { border-color: #3d3a66; }
@@ -51,10 +56,11 @@
   button.key { padding: 0; border: 0; }
   button.key:hover { color: var(--neon2); box-shadow: 0 0 12px rgba(255,43,214,.45); }
   .key svg { width: 15px; height: 15px; }
-  /* Flush with the row ends. Right padding 21.5px = row border 1 + row padding 14 + half the 28px tile
-     - half the 15px icon, so this trash icon sits in the same column as the row trash icons above. */
+  /* Flush with the row ends. Side padding 21.5px = row border 1 + row padding 14 + half the 28px tile
+     - half the 15px icon, so this trash icon sits in the same column as the row trash icons above.
+     The left side matches so the button is symmetric. */
   #clearrow { display: flex; justify-content: flex-end; margin: -8px 0 18px; }
-  #clear { width: auto; gap: 8px; display: flex; padding: 0 21.5px 0 12px; font-size: 12px; letter-spacing: .06em; }
+  #clear { width: auto; gap: 8px; display: flex; padding: 0 21.5px; font-size: 12px; letter-spacing: .06em; }
   .sw { flex: none; width: 18px; height: 3px; border-radius: 2px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
@@ -77,9 +83,21 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 12px; }
   .seg button.active { box-shadow: inset 0 -2px 0 var(--neon), 0 0 12px rgba(0,240,255,.25); }
-  #legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--fg); }
+  /* Own line, indented by --plot-l (set from SPEC.padL in JS) so the first swatch starts at the plot's
+     left edge. The legend and canvas share the panel's content box, so the offsets are the same. */
+  #legend { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: var(--plot-l); font-size: 13px; color: var(--fg); }
+  #legend:empty { display: none; }
   #legend span { display: inline-flex; align-items: center; gap: 6px; }
-  #specnote { color: var(--muted); font: 11px var(--mono); margin: 4px 2px 0; }
+  /* The old note under the chart, now a tooltip. Instant (CSS :hover/:focus, not title=). top 32px
+     clears the first head row (the 27px view buttons); anchored to the head so it stays inside the panel. */
+  .panel-head { position: relative; }
+  #info { display: inline-flex; color: var(--muted); cursor: help; border-radius: 50%; outline: 0; transition: color .12s, filter .12s; }
+  #info svg { width: 16px; height: 16px; }
+  #info:hover, #info:focus { color: var(--neon); filter: drop-shadow(0 0 5px rgba(0,240,255,.6)); }
+  #infotip { display: none; position: absolute; left: 0; top: 32px; z-index: 2; width: max-content; max-width: min(380px, 100%);
+             background: rgba(7,7,13,.95); border: 1px solid var(--neon); border-radius: 8px; padding: 6px 9px;
+             font: 12px/1.5 var(--mono); color: var(--fg); box-shadow: 0 0 16px rgba(0,240,255,.3); pointer-events: none; }
+  #info:hover + #infotip, #info:focus + #infotip { display: block; }
   .specwrap { position: relative; }
   #spec { width: 100%; height: 300px; display: block; cursor: crosshair; }
   #tip { position: absolute; pointer-events: none; background: rgba(7,7,13,.95); border: 1px solid var(--neon);
@@ -87,8 +105,12 @@
          box-shadow: 0 0 16px rgba(0,240,255,.3); white-space: nowrap; }
   #tip .f { color: var(--neon); }
   #tip .r { display: flex; align-items: center; gap: 6px; }
-  table { border-collapse: collapse; margin-top: 22px; font-size: 13px; color: var(--muted); }
-  td { padding: 3px 14px 3px 0; } kbd { font: 12px var(--mono); padding: 1px 6px;
+  /* Two tables side by side (tracks/transport, loop/view); each keeps its own key/description columns. */
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 0 40px; margin-top: 22px; }
+  /* Stacked, the two tables share one key-column width so their descriptions line up. */
+  @media (max-width: 600px) { .keys { grid-template-columns: 1fr; } .keys td:first-child { width: 7.5em; } }
+  table { border-collapse: collapse; font-size: 13px; color: var(--muted); align-self: start; }
+  td { padding: 3px 14px 3px 0; vertical-align: top; } td:first-child { white-space: nowrap; } kbd { font: 12px var(--mono); padding: 1px 6px;
   border: 1px solid #3d3a66; border-bottom-color: var(--neon2); border-radius: 4px; background: var(--card); color: var(--fg); }
   footer { margin-top: 28px; text-align: right; font: 11px/1.6 var(--mono); color: var(--muted); opacity: .6; }
   footer a { color: inherit; } footer a:hover { color: var(--neon); }
@@ -100,10 +122,10 @@
     <h1>A/B switcher</h1>
     <button id="example" class="cta" title="Load two 10 s versions of one track">LOAD EXAMPLE</button>
   </div>
-  <p class="sub">Compare versions of a track in the browser (e.g. compare track EQ, noise cancellation algorithms, microphones, etc.).</p>
+  <p class="sub">Compare versions of an audio track, e.g. compare track EQ, noise cancellation algorithms, microphone quality, etc.</p>
   <p class="sub">All tracks play in sync, and a keypress switches which one you hear without losing your place. A spectrum panel shows how they differ.</p>
 
-  <div id="drop" tabindex="0">Drop audio files here, or click to choose (WAV, M4A, MP3, FLAC)</div>
+  <div id="drop" tabindex="0">Drop audio files here, or click to choose (WAV, M4A, MP3, FLAC)<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></div>
   <input id="file" type="file" accept="audio/*,.wav,.m4a,.mp3,.flac,.aif,.aiff" multiple hidden>
 
   <ul id="tracks"></ul>
@@ -123,26 +145,30 @@
   <section class="panel" aria-label="Spectrum">
     <div class="panel-head">
       <h2>Spectrum</h2>
+      <span id="info" tabindex="0" role="img" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5v.01"/></svg></span><span id="infotip" aria-hidden="true"></span>
       <div class="seg" role="group" aria-label="Spectrum view">
         <button data-view="live">Live</button><button data-view="avg">Average</button><button data-view="diff">Difference</button>
       </div>
       <div id="legend"></div>
     </div>
     <div class="specwrap"><canvas id="spec"></canvas><div id="tip"></div></div>
-    <p id="specnote"></p>
   </section>
 
+  <div class="keys">
   <table>
     <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>switch to track</td></tr>
     <tr><td><kbd>Tab</kbd></td><td>next track</td></tr>
     <tr><td><kbd>Space</kbd></td><td>play / pause</td></tr>
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>seek 5 s (<kbd>Shift</kbd> for 30 s)</td></tr>
+  </table>
+  <table>
     <tr><td><kbd>L</kbd></td><td>loop on / off (the whole track when no markers are set)</td></tr>
     <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>set loop start / end at the playhead and turn looping on; <kbd>\</kbd> clears the markers</td></tr>
     <tr><td><kbd>S</kbd></td><td>spectrum view: live / average / difference</td></tr>
     <tr><td><kbd>M</kbd></td><td>toggle loudness match</td></tr>
     <tr><td><kbd>B</kbd> / <kbd>R</kbd></td><td>blind shuffle / reveal</td></tr>
   </table>
+  </div>
 
   <footer>
     Example: <a href="https://www.youtube.com/watch?v=C3fxudvU-UU">ESCAPE VELOCITY</a> by <a href="https://claudia.gallery">anabology</a>
@@ -378,7 +404,7 @@ function render() {
     li.onclick = () => selectKey(k);
     list.appendChild(li);
   });
-  $('clearrow').hidden = !tracks.length;
+  $('clearrow').hidden = $('bar').hidden = $('time').hidden = !tracks.length;
   $('play').textContent = playing ? 'Pause' : 'Play';
   $('match').textContent = `Loudness match: ${matchOn ? 'on' : 'off'}`; $('match').classList.toggle('active', matchOn);
   $('blind').textContent = `Blind: ${blind ? 'on' : 'off'}`; $('blind').classList.toggle('active', blind);
@@ -400,16 +426,20 @@ function render() {
     if (view !== 'diff' && i === active) s.append(' (selected)');
     $('legend').appendChild(s);
   });
-  $('specnote').textContent = blind ? '' : {
+  const note = blind ? '' : {
     live: 'At the playhead, 1/6-octave smoothed. Every track is analysed, not only the one you hear. Freezes when paused.',
     avg: 'Whole-track average, 1/12-octave smoothed.',
     diff: tracks.length > 1 ? `Whole-track average of each track minus ${tracks[0].name}, 1/6-octave smoothed. A flat stretch means only the level differs there; with loudness match on, that level includes the match.` : 'Load two or more tracks to compare.',
   }[view] + (matchOn && tracks.length > 1 && !blind ? ' Levels include the loudness match.' : '');
+  // Hidden in blind mode (empty note). The tooltip text is mirrored into aria-label for screen readers.
+  $('infotip').textContent = note; $('info').setAttribute('aria-label', note); $('info').hidden = !note;
   specDirty = true;
 }
 
 // --- Spectrum canvas
 const SPEC = { padL: 44, padR: 12, padT: 10, padB: 24, fMin: 20, fMax: 20000 };
+// The legend's CSS indent reads this too, so its first swatch lines up with the plot's left edge.
+document.documentElement.style.setProperty('--plot-l', `${SPEC.padL}px`);
 let specDirty = true, binCache = {}, lastCurves = [], yTop = -30, liveData = [], dbBuf = [], frameNo = 0;
 function binRanges(plotW, binHz, frac) {
   // For each pixel column: the FFT bins inside a band of `frac` octave centred on that column's frequency.
